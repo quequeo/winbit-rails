@@ -505,7 +505,7 @@ export const DailyOperatingResultsPage = () => {
               <h2 className="text-xl font-bold text-t-primary">Preview</h2>
               <p className="mt-1 text-sm text-t-muted">
                 Saldos calculados al cierre del{" "}
-                <span className="font-semibold">{preview.date}</span> (18:00
+                <span className="font-semibold">{preview.date}</span> (19:00
                 GMT-3, antes de aplicar la operativa). Si hubo movimientos
                 posteriores (depósitos/retiros/trading fees), puede diferir del
                 balance actual.
