@@ -36,7 +36,7 @@ RSpec.describe MailPersonalization do
 
   describe '.processing_term' do
     it 'promises the same day before 16:00 on business days and the next business day otherwise' do
-      expect(described_class.processing_term(at(15, 10))).to eq('La vamos a procesar hoy antes de las 18:00.')
+      expect(described_class.processing_term(at(15, 10))).to eq('La vamos a procesar hoy antes de las 19:00.')
       expect(described_class.processing_term(at(15, 17))).to include('próximo día hábil')
       expect(described_class.processing_term(at(17, 10))).to include('próximo día hábil')
     end

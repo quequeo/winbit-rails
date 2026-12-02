@@ -36,12 +36,12 @@ module MailPersonalization
   end
 
   # Plazo del mail "Solicitud recibida": lo pedido un día hábil hasta las
-  # 16:00 se procesa ese día antes de las 18:00; el resto, desde las 8:00
+  # 16:00 se procesa ese día antes de las 19:00 (cierre operativo); el resto, desde las 8:00
   # del día hábil siguiente.
   def processing_term(requested_at)
     local = requested_at.in_time_zone(ZONE)
     if local.on_weekday? && local.hour < CUTOFF_HOUR
-      'La vamos a procesar hoy antes de las 18:00.'
+      'La vamos a procesar hoy antes de las 19:00.'
     else
       'La vamos a procesar a partir de las 8:00 del próximo día hábil.'
     end

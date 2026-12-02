@@ -12,16 +12,17 @@ RSpec.describe OutgoingEmails::SendSchedule do
   end
 
   # 2026-10-14 is a Wednesday, 2026-10-16 a Friday, 2026-10-17 a Saturday.
-  it 'sends at 18:00 when requested before 16:00 and approved between 16:00 and 18:00' do
-    expect(schedule(at(14, 14, 19), at(14, 17))).to eq(at(14, 18))
+  it 'sends at 19:00 when requested before 16:00 and approved between 16:00 and 19:00' do
+    expect(schedule(at(14, 14, 19), at(14, 18))).to eq(at(14, 19))
   end
 
-  it 'sends at 18:00 when requested and approved before 16:00' do
-    expect(schedule(at(14, 10), at(14, 11))).to eq(at(14, 18))
+  it 'sends at 19:00 when requested and approved before 16:00' do
+    expect(schedule(at(14, 10), at(14, 11))).to eq(at(14, 19))
   end
 
-  it 'sends next morning at 8:00 when requested before 16:00 but approved after 18:00' do
+  it 'sends next morning at 8:00 when requested before 16:00 but approved after 19:00' do
     expect(schedule(at(14, 14), at(14, 19))).to eq(at(15, 8))
+    expect(schedule(at(14, 14), at(14, 20))).to eq(at(15, 8))
   end
 
   it 'sends next morning at 8:00 when requested after 16:00, whatever the approval time' do
@@ -29,8 +30,8 @@ RSpec.describe OutgoingEmails::SendSchedule do
     expect(schedule(at(14, 20), at(14, 21))).to eq(at(15, 8))
   end
 
-  it 'sends at 18:00 when an older request is approved before 18:00 on a later day' do
-    expect(schedule(at(13, 17), at(14, 10))).to eq(at(14, 18))
+  it 'sends at 19:00 when an older request is approved before 19:00 on a later day' do
+    expect(schedule(at(13, 17), at(14, 10))).to eq(at(14, 19))
   end
 
   it 'moves Friday evening requests and weekend approvals to Monday 8:00' do
@@ -40,6 +41,6 @@ RSpec.describe OutgoingEmails::SendSchedule do
   end
 
   it 'treats a missing request time as the approval time' do
-    expect(schedule(nil, at(14, 10))).to eq(at(14, 18))
+    expect(schedule(nil, at(14, 10))).to eq(at(14, 19))
   end
 end
