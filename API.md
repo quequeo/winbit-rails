@@ -8,7 +8,9 @@ Documentación de los endpoints del backend. Base URL: `http://localhost:3000` (
 
 ## Autenticación
 
-La **API pública** no requiere token de admin. Los inversores se identifican por email (validado contra Firebase en producción).
+La **API pública** no requiere token de admin. Los inversores se identifican por el email que viene en la URL o en el pedido. El servidor **no** valida ese email contra Firebase (no hay ningún código que lo haga): el ingreso con Google ocurre en la app.
+
+Los únicos endpoints públicos que verifican una clave son `POST /auth/login` y `POST /auth/change_password`: tienen límite de intentos y anotan cada intento en `investor_login_events` (ver abajo).
 
 La **API admin** requiere sesión de admin (Google OAuth). Los endpoints admin devuelven 401 si no hay sesión válida.
 
@@ -186,7 +188,13 @@ Login con email y contraseña (inversores con password).
 }
 ```
 
-**Errores:** 401 (credenciales inválidas), 403 (cuenta desactivada).
+**Errores:**
+- 400: falta el email o la clave.
+- 401 `Credenciales inválidas`: misma respuesta si la cuenta no existe, si la clave es incorrecta o si es una cuenta Gmail sin clave propia. Para mails `@gmail.com` / `@googlemail.com` se agrega "Si tu cuenta es de Gmail, ingresá con Google.", exista o no la cuenta.
+- 403 `Tu cuenta está desactivada`: solo si la clave es correcta.
+- 429 `Demasiados intentos. Probá de nuevo en unos minutos.` (con `Retry-After`): más de 5 intentos por minuto desde la misma IP, o 10 intentos fallidos en la última hora para ese email (sumando login y cambio de clave).
+
+Vale la clave propia del inversor o la clave compartida (`INVESTOR_SHARED_LOGIN_PASSWORD`; no vale para cuentas Gmail sin clave propia). Cada intento queda en la tabla `investor_login_events` con `auth_method` (`own_password` / `shared_password`), `success`, `failure_reason`, IP y navegador; nunca la clave. El ingreso con Google no pasa por el servidor y no se registra.
 
 ---
 
@@ -205,7 +213,9 @@ Cambiar contraseña del inversor.
 
 **Respuesta 200:** `{ "message": "Contraseña actualizada correctamente" }`
 
-**Errores:** 401 (contraseña actual incorrecta), 422 (nueva contraseña < 6 caracteres).
+**Errores:** 400 (faltan campos), 401 `Contraseña actual incorrecta` (también si la cuenta no existe o es Gmail sin clave propia), 422 (nueva contraseña < 6 caracteres), 429 (mismo límite que el login).
+
+Como contraseña actual vale **solo la clave propia** del inversor: la clave compartida no sirve para cambiar la clave.
 
 ---
 
@@ -344,4 +354,4 @@ Requiere sesión de admin. Usada por el backoffice.
 }
 ```
 
-Status HTTP: 400 (bad request), 401 (unauthorized), 403 (forbidden), 404 (not found), 422 (unprocessable entity), 500 (server error).
+Status HTTP: 400 (bad request), 401 (unauthorized), 403 (forbidden), 404 (not found), 422 (unprocessable entity), 429 (too many requests), 500 (server error).
