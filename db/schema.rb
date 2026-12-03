@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_24_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_03_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -61,6 +61,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_24_120000) do
     t.index ["category"], name: "index_deposit_options_on_category"
     t.check_constraint "category::text = ANY (ARRAY['CASH_ARS'::character varying, 'CASH_USD'::character varying, 'BANK_ARS'::character varying, 'LEMON'::character varying, 'CRYPTO'::character varying, 'SWIFT'::character varying, 'CUSTOM'::character varying]::text[])", name: "deposit_options_category_check"
     t.check_constraint "currency::text = ANY (ARRAY['ARS'::character varying::text, 'USD'::character varying::text, 'USDT'::character varying::text, 'USDC'::character varying::text])", name: "deposit_options_currency_check"
+  end
+
+  create_table "investor_login_events", id: :string, force: :cascade do |t|
+    t.string "investor_id"
+    t.string "email", null: false
+    t.string "action", null: false
+    t.string "auth_method"
+    t.boolean "success", default: false, null: false
+    t.string "failure_reason"
+    t.string "ip"
+    t.string "user_agent"
+    t.datetime "created_at", null: false
+    t.index ["email", "created_at"], name: "index_investor_login_events_on_email_and_created_at"
+    t.index ["investor_id", "created_at"], name: "index_investor_login_events_on_investor_id_and_created_at"
   end
 
   create_table "investor_monthly_annex_rows", force: :cascade do |t|
@@ -371,6 +385,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_24_120000) do
 
   add_foreign_key "activity_logs", "users"
   add_foreign_key "daily_operating_results", "users", column: "applied_by_id"
+  add_foreign_key "investor_login_events", "investors", on_delete: :nullify
   add_foreign_key "investor_monthly_annex_rows", "investors"
   add_foreign_key "investor_monthly_report_pdfs", "investors"
   add_foreign_key "investor_monthly_report_pdfs", "users", column: "uploaded_by_id"
