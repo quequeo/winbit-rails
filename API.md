@@ -20,6 +20,10 @@ La **API admin** requiere sesión de admin (Google OAuth). Los endpoints admin d
 
 Usada por **winbit-app** (portal de inversores).
 
+**Publicación a las 19:00 (Argentina):** lo que ve el inversor se actualiza una vez por día, a las 19:00, con todo junto: operativa, ingresos, retiros y comisiones (`InvestorPublication`). Antes de esa hora, `investor/:email` devuelve capital y rendimientos tal como estaban ayer a las 19:00 (`publishedAt`, `nextUpdateAt`); `investor/:email/history` no lista los movimientos posteriores y muestra las solicitudes ya aprobadas con `status: "APPROVED"` y `reflectsAt` (cuándo impactan en el capital); `strategy_operations` no trae la operación de hoy. El estado de la solicitud y el aviso push llegan en el momento. El admin ve todo apenas se carga.
+
+**Capital disponible para retirar** (`portfolio.availableToWithdrawUSD`; la misma regla valida `POST requests` y `withdrawal_fee_preview`): el menor entre el capital publicado (menos retiros y comisiones aprobados que todavía no se reflejan) y el capital real, menos los retiros pendientes. `withdrawal_fee_preview` acepta `replacesRequestId` al corregir una solicitud pendiente.
+
 ### GET /api/public/v1/investor/:email
 
 Obtiene datos del inversor y su portfolio.

@@ -8,9 +8,13 @@ class MonthlyReportBuilder
 
   MONTH_ABBREVIATIONS = %w[Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic].freeze
 
-  def initialize(investor:, report_month:)
+  # visible_until: solo para lo que ve el inversor (ver InvestorPublication).
+  # Los movimientos posteriores a ese momento se tratan como si todavía no
+  # hubieran pasado. nil (admin, PDF) = todo lo cargado.
+  def initialize(investor:, report_month:, visible_until: nil)
     @investor = investor
     @report_month = report_month.to_date.beginning_of_month
+    @visible_until = visible_until
   end
 
   def build
@@ -218,7 +222,7 @@ class MonthlyReportBuilder
     return portfolio_value_at_month_end(@report_month) unless portfolio
 
     if @report_month == Date.current.beginning_of_month
-      portfolio.current_balance.to_f
+      InvestorPublication.published_balance(portfolio: portfolio, cutoff: @visible_until).round(2, :half_up).to_f
     else
       portfolio_value_at_month_end(@report_month)
     end
@@ -399,11 +403,12 @@ class MonthlyReportBuilder
   # Daily operativa is stamped at 17:00 (movement_time); generating the report
   # earlier in the day would otherwise exclude today's OPERATING_RESULT.
   def effective_month_end(month)
-    if month == Date.current.beginning_of_month
-      Date.current.end_of_day
+    month_end = if month == Date.current.beginning_of_month
+                  Date.current.end_of_day
     else
-      month.end_of_month.end_of_day
+                  month.end_of_month.end_of_day
     end
+    @visible_until ? [ month_end, @visible_until ].min : month_end
   end
 
   def portfolio_value_at(time)
@@ -448,6 +453,7 @@ class MonthlyReportBuilder
     end_date = month.end_of_month
 
     results = DailyOperatingResult.where(date: start_date..end_date)
+    results = results.where(date: ..@visible_until.to_date) if @visible_until
     return 0.0 if results.empty?
 
     factor = results.reduce(BigDecimal('1')) do |acc, r|
