@@ -4,26 +4,31 @@
 # app. Every return here is net of the service cost and comes from
 # MonthlyReportBuilder for the current month - the same calculation as the
 # monthly PDF - so the three always show the same numbers.
+#
+# operating_cutoff (solo la app del inversor, ver InvestorPublication): las
+# operativas cargadas después de ese momento todavía no se muestran; capital y
+# rendimientos quedan al cierre anterior. nil (admin) = todo lo cargado.
 class InvestorPortfolioDashboardPayload
-  def self.build(investor:)
-    new(investor:).build
+  def self.build(investor:, operating_cutoff: nil)
+    new(investor:, operating_cutoff:).build
   end
 
   # Raw stored/gross figures only. MonthlyReportBuilder starts from these, so
   # it can't go through #build (which itself runs the builder).
-  def self.gross(investor:)
-    new(investor:).gross
+  def self.gross(investor:, operating_cutoff: nil)
+    new(investor:, operating_cutoff:).gross
   end
 
-  def initialize(investor:)
+  def initialize(investor:, operating_cutoff: nil)
     @investor = investor
+    @operating_cutoff = operating_cutoff
   end
 
   def build
     payload = gross
     return nil unless payload
 
-    report = MonthlyReportBuilder.new(investor: investor, report_month: Date.current).build
+    report = MonthlyReportBuilder.new(investor: investor, report_month: Date.current, operating_cutoff:).build
     summary = report[:summary]
     month_row = report[:month_row]
 
@@ -43,10 +48,10 @@ class InvestorPortfolioDashboardPayload
     return nil unless portfolio
 
     {
-      currentBalance: portfolio.current_balance.to_f,
+      currentBalance: unpublished_usd_out(portfolio.current_balance),
       totalInvested: portfolio.total_invested.to_f,
-      accumulatedReturnUSD: portfolio.accumulated_return_usd.to_f,
-      accumulatedReturnPercent: portfolio.accumulated_return_percent.to_f,
+      accumulatedReturnUSD: unpublished_usd_out(portfolio.accumulated_return_usd),
+      accumulatedReturnPercent: accumulated_return_percent(portfolio),
       annualReturnUSD: portfolio.annual_return_usd.to_f,
       annualReturnPercent: portfolio.annual_return_percent.to_f,
       strategyReturnYtdUSD: strategy_ytd_usd(portfolio),
@@ -61,30 +66,64 @@ class InvestorPortfolioDashboardPayload
 
   private
 
-  attr_reader :investor
+  attr_reader :investor, :operating_cutoff
 
   def strategy_ytd_usd(portfolio)
-    return portfolio.strategy_return_ytd_usd.to_f unless portfolio.strategy_return_ytd_usd.nil?
+    return unpublished_usd_out(portfolio.strategy_return_ytd_usd) unless portfolio.strategy_return_ytd_usd.nil?
 
     ytd_return.pnl_usd
   end
 
   def strategy_ytd_percent(portfolio)
-    return portfolio.strategy_return_ytd_percent.to_f unless portfolio.strategy_return_ytd_percent.nil?
+    return unpublished_percent_out(portfolio.strategy_return_ytd_percent) unless portfolio.strategy_return_ytd_percent.nil?
 
     ytd_return.twr_percent
   end
 
   def strategy_all_usd(portfolio)
-    return portfolio.strategy_return_all_usd.to_f unless portfolio.strategy_return_all_usd.nil?
+    return unpublished_usd_out(portfolio.strategy_return_all_usd) unless portfolio.strategy_return_all_usd.nil?
 
     all_return.pnl_usd
   end
 
   def strategy_all_percent(portfolio)
-    return portfolio.strategy_return_all_percent.to_f unless portfolio.strategy_return_all_percent.nil?
+    return unpublished_percent_out(portfolio.strategy_return_all_percent) unless portfolio.strategy_return_all_percent.nil?
 
     all_return.twr_percent
+  end
+
+  # Without the USD of operating results not yet published to the investor.
+  def unpublished_usd_out(value)
+    return value.to_f if hidden_usd.zero?
+
+    (BigDecimal(value.to_s) - hidden_usd).round(2, :half_up).to_f
+  end
+
+  # Stored percents compound daily (DailyOperatingResultApplicator), so the
+  # unpublished days are divided out.
+  def unpublished_percent_out(value)
+    return value.to_f if hidden_factor == 1
+
+    (((BigDecimal('1') + (BigDecimal(value.to_s) / 100)) / hidden_factor - 1) * 100).round(4, :half_up).to_f
+  end
+
+  # Same formula as PortfolioRecalculator: (balance - total invested) / total invested.
+  def accumulated_return_percent(portfolio)
+    return portfolio.accumulated_return_percent.to_f if hidden_usd.zero?
+
+    total_invested = BigDecimal(portfolio.total_invested.to_s)
+    return 0.0 unless total_invested.positive?
+
+    usd = BigDecimal(portfolio.accumulated_return_usd.to_s) - hidden_usd
+    ((usd / total_invested) * 100).round(4, :half_up).to_f
+  end
+
+  def hidden_usd
+    @hidden_usd ||= InvestorPublication.hidden_operating_usd(investor_id: investor.id, cutoff: operating_cutoff)
+  end
+
+  def hidden_factor
+    @hidden_factor ||= InvestorPublication.hidden_operating_factor(investor_id: investor.id, cutoff: operating_cutoff)
   end
 
   def ytd_return
@@ -101,6 +140,7 @@ class InvestorPortfolioDashboardPayload
       investor_id: investor.id,
       from: Time.zone.local(Date.current.year, 1, 1, 0, 0, 0),
       to: Time.current,
+      hide_operating_after: operating_cutoff,
     )
   end
 
@@ -118,6 +158,7 @@ class InvestorPortfolioDashboardPayload
       investor_id: investor.id,
       from: nil,
       to: Time.current,
+      hide_operating_after: operating_cutoff,
     )
   end
 end

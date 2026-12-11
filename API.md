@@ -20,6 +20,8 @@ La **API admin** requiere sesión de admin (Google OAuth). Los endpoints admin d
 
 Usada por **winbit-app** (portal de inversores).
 
+**Publicación a las 19:00 (Argentina):** la operativa diaria se le muestra al inversor recién a las 19:00 de su día, aunque se cargue antes en el admin (`InvestorPublication`). Antes de esa hora, `investor/:email` devuelve capital y rendimientos sin la operativa de hoy, `investor/:email/history` no la lista (y los saldos de los movimientos posteriores se muestran sin ella) y `strategy_operations` no trae la operación de hoy. Ingresos, retiros y comisiones se ven al aprobarse. El admin ve todo apenas se carga.
+
 ### GET /api/public/v1/investor/:email
 
 Obtiene datos del inversor y su portfolio.

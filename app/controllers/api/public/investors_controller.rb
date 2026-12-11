@@ -10,16 +10,22 @@ module Api
 
         now = Time.current
         year_start = Time.zone.local(Date.current.year, 1, 1, 0, 0, 0)
+        cutoff = InvestorPublication.operating_cutoff(now)
 
-        ytd_return = TimeWeightedReturnCalculator.for_investor(investor_id: investor.id, from: year_start, to: now)
-        all_return = TimeWeightedReturnCalculator.for_investor(investor_id: investor.id, from: nil, to: now)
+        ytd_return = TimeWeightedReturnCalculator.for_investor(
+          investor_id: investor.id, from: year_start, to: now, hide_operating_after: cutoff
+        )
+        all_return = TimeWeightedReturnCalculator.for_investor(
+          investor_id: investor.id, from: nil, to: now, hide_operating_after: cutoff
+        )
 
         render json: {
           data: PublicInvestorShowSerializer.new(
             investor: investor,
             formatted_name: format_name(investor.name),
             ytd_return: ytd_return,
-            all_return: all_return
+            all_return: all_return,
+            operating_cutoff: cutoff
           ).as_json
         }
       end
@@ -88,6 +94,7 @@ module Api
         strategy_operations_by_date = ::Public::StrategyOperationHistoryEnrichment.index_by_date_for(investor)
         histories = serialized_histories(
           investor: investor,
+          operating_cutoff: InvestorPublication.operating_cutoff,
           fees: fees,
           approved_requests: approved_requests,
           reversed_requests: reversed_requests,
@@ -114,9 +121,23 @@ module Api
                 .to_a
       end
 
-      def serialized_histories(investor:, fees:, approved_requests:, reversed_requests: [], strategy_operations_by_date: {})
-        investor.portfolio_histories.order(date: :desc).map do |history|
-          PublicPortfolioHistoryItemSerializer.new(history, extra: history_extra_data(
+      # La operativa todavía no publicada al inversor (InvestorPublication) no
+      # se lista, y los saldos de los movimientos posteriores se muestran sin ella.
+      def serialized_histories(investor:, operating_cutoff:, fees:, approved_requests:, reversed_requests: [], strategy_operations_by_date: {})
+        histories = investor.portfolio_histories.order(:date, :created_at).to_a
+        hidden_usd = BigDecimal('0')
+
+        visible = histories.filter_map do |history|
+          if history.event == 'OPERATING_RESULT' && history.date > operating_cutoff
+            hidden_usd += BigDecimal(history.amount.to_s) if history.status == 'COMPLETED'
+            next
+          end
+
+          [ history, hidden_usd ]
+        end
+
+        visible.reverse.map do |history, balance_offset|
+          PublicPortfolioHistoryItemSerializer.new(history, balance_offset: balance_offset, extra: history_extra_data(
             history: history,
             fees: fees,
             approved_requests: approved_requests,

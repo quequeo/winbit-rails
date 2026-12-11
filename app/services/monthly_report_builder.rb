@@ -8,9 +8,13 @@ class MonthlyReportBuilder
 
   MONTH_ABBREVIATIONS = %w[Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic].freeze
 
-  def initialize(investor:, report_month:)
+  # operating_cutoff: solo para lo que ve el inversor (ver InvestorPublication).
+  # Las operativas posteriores a ese momento se tratan como si todavía no se
+  # hubieran cargado. nil (admin, PDF) = todo lo cargado.
+  def initialize(investor:, report_month:, operating_cutoff: nil)
     @investor = investor
     @report_month = report_month.to_date.beginning_of_month
+    @operating_cutoff = operating_cutoff
   end
 
   def build
@@ -141,19 +145,25 @@ class MonthlyReportBuilder
     return { usd: 0.0, percent: 0.0 } if gross_usd.nil? || gross_percent.nil?
 
     unless stored_baseline
-      twr = TimeWeightedReturnCalculator.for_investor(investor_id: @investor.id, from: from, to: as_of)
+      twr = TimeWeightedReturnCalculator.for_investor(
+        investor_id: @investor.id, from: from, to: as_of, hide_operating_after: @operating_cutoff
+      )
       return { usd: twr.pnl_usd.round(2), percent: twr.twr_percent.round(4) }
     end
+
+    # Las operativas sin publicar al inversor se desandan igual que las
+    # posteriores al mes del reporte; las comisiones se netean hasta as_of.
+    operating_as_of = @operating_cutoff ? [ as_of, @operating_cutoff ].min : as_of
 
     usd_after_cutoff = bd(
       @investor.portfolio_histories
                .where(event: 'OPERATING_RESULT', status: 'COMPLETED')
-               .where('date > ?', as_of)
+               .where('date > ?', operating_as_of)
                .sum(:amount).to_s
     )
 
     daily_factor_after_cutoff = DailyOperatingResult
-                                .where('date > ?', as_of.to_date)
+                                .where('date > ?', operating_as_of.to_date)
                                 .pluck(:percent)
                                 .reduce(bd('1')) { |acc, pct| acc * (bd('1') + (bd(pct.to_s) / 100)) }
 
@@ -218,7 +228,7 @@ class MonthlyReportBuilder
     return portfolio_value_at_month_end(@report_month) unless portfolio
 
     if @report_month == Date.current.beginning_of_month
-      portfolio.current_balance.to_f
+      (bd(portfolio.current_balance) - hidden_operating_usd).round(2, :half_up).to_f
     else
       portfolio_value_at_month_end(@report_month)
     end
@@ -414,7 +424,7 @@ class MonthlyReportBuilder
            .limit(1)
            .pick(:new_balance)
 
-    return last.to_f if last
+    return (bd(last) - hidden_operating_usd(up_to: time)).round(2, :half_up).to_f if last
 
     annex_value = @investor.investor_monthly_annex_rows.spreadsheet
                            .where(month: ..time.to_date.beginning_of_month)
@@ -448,6 +458,7 @@ class MonthlyReportBuilder
     end_date = month.end_of_month
 
     results = DailyOperatingResult.where(date: start_date..end_date)
+    results = results.where(date: ..@operating_cutoff.to_date) if @operating_cutoff
     return 0.0 if results.empty?
 
     factor = results.reduce(BigDecimal('1')) do |acc, r|
@@ -487,6 +498,10 @@ class MonthlyReportBuilder
     return month_key.to_s unless year && month&.between?(1, 12)
 
     "#{MONTH_ABBREVIATIONS[month - 1]}-#{format('%02d', year % 100)}"
+  end
+
+  def hidden_operating_usd(up_to: nil)
+    InvestorPublication.hidden_operating_usd(investor_id: @investor.id, cutoff: @operating_cutoff, up_to: up_to)
   end
 
   def bd(value)

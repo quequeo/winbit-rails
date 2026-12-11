@@ -25,24 +25,29 @@ class TimeWeightedReturnCalculator
   FLOW_EVENTS = %w[DEPOSIT WITHDRAWAL WITHDRAWAL_REVERSAL DEPOSIT_REVERSAL REFERRAL_COMMISSION].freeze
   INFLOW_EVENTS = %w[DEPOSIT REFERRAL_COMMISSION WITHDRAWAL_REVERSAL].freeze
 
-  def self.for_investor(investor_id:, from:, to: Time.current)
-    new(from: from, to: to).compute_for_investor(investor_id: investor_id)
+  # hide_operating_after: las OPERATING_RESULT posteriores a ese momento se
+  # ignoran como si no hubieran pasado (operativa todavía no publicada al
+  # inversor, ver InvestorPublication); los saldos posteriores se corrigen.
+  def self.for_investor(investor_id:, from:, to: Time.current, hide_operating_after: nil)
+    new(from: from, to: to, hide_operating_after: hide_operating_after).compute_for_investor(investor_id: investor_id)
   end
 
   def self.for_platform(from:, to: Time.current, investor_ids: nil)
     new(from: from, to: to).compute_for_platform(investor_ids: investor_ids)
   end
 
-  def initialize(from:, to:)
+  def initialize(from:, to:, hide_operating_after: nil)
     @from = from
     @to = to
+    @hide_operating_after = hide_operating_after
   end
 
   def compute_for_investor(investor_id:)
     range_start = from || Time.at(0)
     range_end = to || Time.current
 
-    initial_value = last_balance_before(investor_id: investor_id, time: range_start)
+    initial_value = last_balance_before(investor_id: investor_id, time: range_start) -
+                    hidden_operating_usd(investor_id: investor_id, before: range_start)
 
     histories = PortfolioHistory
                 .where(status: 'COMPLETED', investor_id: investor_id)
@@ -53,6 +58,7 @@ class TimeWeightedReturnCalculator
     if histories.empty?
       current = Portfolio.where(investor_id: investor_id).limit(1).pick(:current_balance)
       current = current ? bd(current) : bd('0')
+      current -= hidden_operating_usd(investor_id: investor_id)
       eff = current.positive? ? range_start : nil
       return Result.new(
         twr_percent: 0.0,
@@ -70,10 +76,16 @@ class TimeWeightedReturnCalculator
     pnl_start_value = initial_value
     net_flows = bd('0')
     effective_start_at = initial_value.positive? ? range_start : nil
+    hidden = bd('0')
 
     histories.each do |h|
+      if hidden_operating?(h)
+        hidden += bd(h.amount)
+        next
+      end
+
       before = running
-      after = bd(h.new_balance)
+      after = bd(h.new_balance) - hidden
 
       if FLOW_EVENTS.include?(h.event)
         # End sub-period right BEFORE the flow is applied
@@ -229,7 +241,20 @@ class TimeWeightedReturnCalculator
 
   private
 
-  attr_reader :from, :to
+  attr_reader :from, :to, :hide_operating_after
+
+  def hidden_operating?(history)
+    hide_operating_after.present? && history.event == 'OPERATING_RESULT' && history.date > hide_operating_after
+  end
+
+  def hidden_operating_usd(investor_id:, before: nil)
+    return bd('0') if hide_operating_after.blank?
+
+    scope = PortfolioHistory.where(status: 'COMPLETED', investor_id: investor_id, event: 'OPERATING_RESULT')
+                            .where('date > ?', hide_operating_after)
+    scope = scope.where('date < ?', before) if before
+    bd(scope.sum(:amount))
+  end
 
   def bd(n)
     BigDecimal(n.to_s)
