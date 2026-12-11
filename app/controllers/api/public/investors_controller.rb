@@ -10,14 +10,12 @@ module Api
 
         now = Time.current
         year_start = Time.zone.local(Date.current.year, 1, 1, 0, 0, 0)
-        cutoff = InvestorPublication.operating_cutoff(now)
+        # Todo lo que pasó después de las últimas 19:00 se ve en la próxima (InvestorPublication).
+        visible_until = InvestorPublication.cutoff(now)
+        twr_to = [ now, visible_until ].min
 
-        ytd_return = TimeWeightedReturnCalculator.for_investor(
-          investor_id: investor.id, from: year_start, to: now, hide_operating_after: cutoff
-        )
-        all_return = TimeWeightedReturnCalculator.for_investor(
-          investor_id: investor.id, from: nil, to: now, hide_operating_after: cutoff
-        )
+        ytd_return = TimeWeightedReturnCalculator.for_investor(investor_id: investor.id, from: year_start, to: twr_to)
+        all_return = TimeWeightedReturnCalculator.for_investor(investor_id: investor.id, from: nil, to: twr_to)
 
         render json: {
           data: PublicInvestorShowSerializer.new(
@@ -25,7 +23,8 @@ module Api
             formatted_name: format_name(investor.name),
             ytd_return: ytd_return,
             all_return: all_return,
-            operating_cutoff: cutoff
+            visible_until: visible_until,
+            now: now
           ).as_json
         }
       end
@@ -50,7 +49,10 @@ module Api
         end
 
         current_balance = BigDecimal(portfolio.current_balance.to_s)
-        if amount > current_balance
+        available = InvestorPublication.withdrawable_usd(
+          investor: investor, excluding_request_id: params[:replacesRequestId].presence
+        )
+        if amount > available
           render json: { error: 'El monto supera el saldo disponible' }, status: :unprocessable_content
           return
         end
@@ -92,15 +94,16 @@ module Api
         approved_requests = approved_requests_for(investor)
         reversed_requests = reversed_requests_for(investor)
         strategy_operations_by_date = ::Public::StrategyOperationHistoryEnrichment.index_by_date_for(investor)
+        visible_until = InvestorPublication.cutoff
         histories = serialized_histories(
           investor: investor,
-          operating_cutoff: InvestorPublication.operating_cutoff,
+          visible_until: visible_until,
           fees: fees,
           approved_requests: approved_requests,
           reversed_requests: reversed_requests,
           strategy_operations_by_date: strategy_operations_by_date
         )
-        pending_requests = serialized_pending_requests(investor)
+        pending_requests = serialized_pending_requests(investor) + serialized_unpublished_approvals(investor, visible_until)
 
         render json: { data: sort_history_items(histories + pending_requests) }
       end
@@ -121,23 +124,10 @@ module Api
                 .to_a
       end
 
-      # La operativa todavía no publicada al inversor (InvestorPublication) no
-      # se lista, y los saldos de los movimientos posteriores se muestran sin ella.
-      def serialized_histories(investor:, operating_cutoff:, fees:, approved_requests:, reversed_requests: [], strategy_operations_by_date: {})
-        histories = investor.portfolio_histories.order(:date, :created_at).to_a
-        hidden_usd = BigDecimal('0')
-
-        visible = histories.filter_map do |history|
-          if history.event == 'OPERATING_RESULT' && history.date > operating_cutoff
-            hidden_usd += BigDecimal(history.amount.to_s) if history.status == 'COMPLETED'
-            next
-          end
-
-          [ history, hidden_usd ]
-        end
-
-        visible.reverse.map do |history, balance_offset|
-          PublicPortfolioHistoryItemSerializer.new(history, balance_offset: balance_offset, extra: history_extra_data(
+      # Los movimientos posteriores a las últimas 19:00 se publican en las próximas.
+      def serialized_histories(investor:, visible_until:, fees:, approved_requests:, reversed_requests: [], strategy_operations_by_date: {})
+        investor.portfolio_histories.where('date <= ?', visible_until).order(date: :desc).map do |history|
+          PublicPortfolioHistoryItemSerializer.new(history, extra: history_extra_data(
             history: history,
             fees: fees,
             approved_requests: approved_requests,
@@ -152,6 +142,21 @@ module Api
                 .where(status: ['PENDING', 'REJECTED', 'CANCELLED'])
                 .order(requested_at: :desc)
                 .map { |request| PublicPendingRequestHistoryItemSerializer.new(request).as_json }
+      end
+
+      # Solicitudes ya aprobadas cuyo movimiento se refleja en las próximas 19:00:
+      # se muestran como aprobadas, con la hora en que impactan en el capital.
+      def serialized_unpublished_approvals(investor, visible_until)
+        investor.investor_requests
+                .where(status: 'APPROVED')
+                .where('processed_at > ?', visible_until)
+                .order(processed_at: :desc)
+                .map do |request|
+                  PublicPendingRequestHistoryItemSerializer.new(request).as_json.merge(
+                    date: request.processed_at,
+                    reflectsAt: InvestorPublication.next_publication_at,
+                  )
+                end
       end
 
       def history_extra_data(history:, fees:, approved_requests:, reversed_requests: [], strategy_operations_by_date: {})

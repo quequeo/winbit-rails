@@ -1,10 +1,7 @@
 class PublicPortfolioHistoryItemSerializer
-  # balance_offset: USD de operativas todavía no publicadas al inversor que ya
-  # están dentro de los saldos guardados de este movimiento (se descuentan).
-  def initialize(history, extra: {}, balance_offset: 0)
+  def initialize(history, extra: {})
     @history = history
     @extra = extra
-    @balance_offset = BigDecimal(balance_offset.to_s)
   end
 
   def as_json(*)
@@ -15,8 +12,8 @@ class PublicPortfolioHistoryItemSerializer
       event: history.event,
       operationNumber: history.operation_number,
       amount: history.amount.to_f,
-      previousBalance: published_balance(history.previous_balance),
-      newBalance: published_balance(history.new_balance),
+      previousBalance: history.previous_balance.to_f,
+      newBalance: history.new_balance.to_f,
       status: history.status,
       createdAt: history.created_at
     }.merge(extra)
@@ -24,11 +21,5 @@ class PublicPortfolioHistoryItemSerializer
 
   private
 
-  attr_reader :history, :extra, :balance_offset
-
-  def published_balance(value)
-    return value.to_f if balance_offset.zero?
-
-    (BigDecimal(value.to_s) - balance_offset).round(2, :half_up).to_f
-  end
+  attr_reader :history, :extra
 end

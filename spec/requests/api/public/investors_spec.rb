@@ -213,6 +213,8 @@ RSpec.describe 'Public investors', type: :request do
       status: 'COMPLETED'
     )
 
+    # Movimientos de ahora: el inversor los ve en la próxima publicación de las 19:00.
+    travel_to(InvestorPublication.next_publication_at + 1.minute)
     get "/api/public/investor/#{CGI.escape(investor.email)}/history"
 
     expect(response).to have_http_status(:ok)
@@ -635,6 +637,8 @@ RSpec.describe 'Public investors', type: :request do
       amount: 5, previous_balance: 1000, new_balance: 1005, status: 'COMPLETED'
     )
 
+    # Movimientos de ahora: el inversor los ve en la próxima publicación de las 19:00.
+    travel_to(InvestorPublication.next_publication_at + 1.minute)
     get "/api/public/investor/#{CGI.escape(investor.email)}/history"
 
     expect(response).to have_http_status(:ok)
@@ -660,6 +664,8 @@ RSpec.describe 'Public investors', type: :request do
       amount: 25, previous_balance: 975, new_balance: 1000, status: 'COMPLETED'
     )
 
+    # Movimientos de ahora: el inversor los ve en la próxima publicación de las 19:00.
+    travel_to(InvestorPublication.next_publication_at + 1.minute)
     get "/api/public/investor/#{CGI.escape(investor.email)}/history"
 
     expect(response).to have_http_status(:ok)

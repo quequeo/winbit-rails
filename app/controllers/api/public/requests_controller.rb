@@ -45,7 +45,9 @@ module Api
           if investor.portfolio.nil?
             return render_error('No portfolio found', status: :bad_request)
           end
-          if BigDecimal(investor.portfolio.current_balance.to_s) < amount_num
+          # Misma regla que el "Capital disponible" de la app (InvestorPublication).
+          available = InvestorPublication.withdrawable_usd(investor: investor, excluding_request_id: replaces_request_id)
+          if available < amount_num
             return render_error('Insufficient balance', status: :bad_request)
           end
         end
