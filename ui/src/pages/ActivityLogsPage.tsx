@@ -201,6 +201,10 @@ export const ActivityLogsPage = () => {
                 label: "Operativa diaria editada",
               },
               {
+                value: "edit_operation_notes",
+                label: "Observaciones editadas",
+              },
+              {
                 value: "create_deposit_option",
                 label: "Opción depósito creada",
               },

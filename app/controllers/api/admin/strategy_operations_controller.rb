@@ -3,8 +3,8 @@ module Api
     class StrategyOperationsController < BaseController
       include Paginatable
 
-      before_action :require_superadmin!, only: [:create, :update, :destroy]
-      before_action :set_operation, only: [:update, :destroy]
+      before_action :require_superadmin!, only: [:create, :update, :update_notes, :destroy]
+      before_action :set_operation, only: [:update, :update_notes, :destroy]
 
       def index
         scope = StrategyOperation.includes(:created_by).order(operation_date: :desc, created_at: :desc)
@@ -42,6 +42,25 @@ module Api
         else
           render json: { error: 'Validación fallida', details: @operation.errors.to_hash }, status: :unprocessable_content
         end
+      end
+
+      # Solo cambia las observaciones de una operación ya cargada: no toca la
+      # operativa diaria ni el capital de los inversores (pedido de Flor, 14/12).
+      def update_notes
+        unless params.key?(:notes)
+          render json: { error: 'Falta el campo notes' }, status: :unprocessable_content
+          return
+        end
+
+        previous = @operation.notes
+        @operation.update!(notes: params[:notes].to_s.strip.presence)
+        ActivityLogger.log(
+          user: current_user,
+          action: 'edit_operation_notes',
+          target: @operation,
+          metadata: { label: @operation.operation_date.to_s, from: previous, to: @operation.notes },
+        )
+        render json: { data: StrategyOperationSerializer.new(@operation).as_json }
       end
 
       def destroy

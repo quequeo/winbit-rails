@@ -8,6 +8,7 @@ import * as copyHelper from "../lib/copyStrategyOperationsForGpt";
 vi.mock("../lib/api", () => ({
   api: {
     getStrategyOperations: vi.fn(),
+    updateStrategyOperationNotes: vi.fn(),
   },
 }));
 
@@ -77,5 +78,31 @@ describe("StrategyOperationsPage", () => {
 
     expect(await screen.findByText("Clipboard blocked")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copiar para GPT" })).toBeInTheDocument();
+  });
+
+  it("edits only the notes of a loaded operation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateStrategyOperationNotes).mockResolvedValue({
+      data: { id: "1", notes: "Entrada en temporalidad menor" },
+    });
+
+    render(<StrategyOperationsPage />);
+    await waitFor(() => expect(screen.getAllByText("MNQ — Nasdaq")[0]).toBeInTheDocument());
+
+    await user.click(
+      screen.getByRole("button", { name: "Editar observaciones del 2026-05-04" }),
+    );
+    const textarea = screen.getByLabelText("Observaciones");
+    await user.type(textarea, "Entrada en temporalidad menor");
+    await user.click(screen.getByRole("button", { name: "Guardar observaciones" }));
+
+    await waitFor(() =>
+      expect(api.updateStrategyOperationNotes).toHaveBeenCalledWith(
+        "1",
+        "Entrada en temporalidad menor",
+      ),
+    );
+    expect(await screen.findByText("Entrada en temporalidad menor")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

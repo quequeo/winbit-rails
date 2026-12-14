@@ -28,6 +28,7 @@ class ActivityLog < ApplicationRecord
     void_trading_fee
     apply_daily_operating_result
     edit_daily_operating_result
+    edit_operation_notes
     create_deposit_option
     update_deposit_option
     delete_deposit_option
@@ -76,6 +77,7 @@ class ActivityLog < ApplicationRecord
     'void_trading_fee' => 'Trading fee anulado',
     'apply_daily_operating_result' => 'Operativa diaria aplicada',
     'edit_daily_operating_result' => 'Operativa diaria editada',
+    'edit_operation_notes' => 'Observaciones de la operación editadas',
     'create_deposit_option' => 'Opción de depósito creada',
     'update_deposit_option' => 'Opción de depósito actualizada',
     'delete_deposit_option' => 'Opción de depósito eliminada',
