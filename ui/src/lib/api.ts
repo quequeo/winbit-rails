@@ -547,6 +547,12 @@ export const api = {
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return request(`${ADMIN_API_PREFIX}/strategy_operations${suffix}`);
   },
+  // Solo las observaciones: no toca la operativa diaria ni el capital.
+  updateStrategyOperationNotes: (id: string, notes: string) =>
+    request(`${ADMIN_API_PREFIX}/strategy_operations/${id}/notes`, {
+      method: "PATCH",
+      body: JSON.stringify({ notes }),
+    }),
   getOperationDayCaptureCounts: (params?: { from?: string; to?: string }) => {
     const qs = new URLSearchParams();
     if (params?.from) qs.set("from", params.from);

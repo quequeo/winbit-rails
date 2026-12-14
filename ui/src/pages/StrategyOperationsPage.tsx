@@ -13,6 +13,7 @@ import {
 } from "../lib/exportStrategyOperationsToExcel";
 import { formatStrategyOperationTime } from "../lib/formatStrategyOperationTime";
 import { OperatingAsset } from "../components/OperatingAsset";
+import { EditOperationNotesDialog } from "../components/EditOperationNotesDialog";
 import { formatCurrencyAR, formatDateAR, formatNumberAR } from "../lib/formatters";
 import {
   strategyOperationTone,
@@ -68,6 +69,7 @@ export const StrategyOperationsPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [year, setYear] = useState("2026");
   const [month, setMonth] = useState("");
+  const [notesTarget, setNotesTarget] = useState<StrategyOperation | null>(null);
 
   const range = useMemo(() => periodRange(year, month), [year, month]);
   const gptPeriodLabel = useMemo(
@@ -282,7 +284,17 @@ export const StrategyOperationsPage = () => {
                       {row.ratio != null ? formatNumberAR(row.ratio) : "—"}
                     </td>
                     <td className="max-w-md px-4 py-3 text-sm text-t-dim">
-                      {row.notes || "—"}
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="whitespace-pre-wrap">{row.notes || "—"}</span>
+                        <button
+                          type="button"
+                          onClick={() => setNotesTarget(row)}
+                          className="shrink-0 rounded-md border border-b-default bg-dark-card px-2 py-0.5 text-xs font-medium text-t-muted hover:bg-dark-section hover:text-primary"
+                          aria-label={`Editar observaciones del ${row.operationDate}`}
+                        >
+                          Editar
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -291,6 +303,17 @@ export const StrategyOperationsPage = () => {
           </table>
         </div>
       )}
+
+      <EditOperationNotesDialog
+        operation={notesTarget}
+        onClose={() => setNotesTarget(null)}
+        onSaved={(notes) => {
+          const id = notesTarget?.id;
+          setOperations((prev) =>
+            prev.map((op) => (op.id === id ? { ...op, notes } : op)),
+          );
+        }}
+      />
     </div>
   );
 };

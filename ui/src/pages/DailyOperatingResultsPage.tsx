@@ -5,6 +5,7 @@ import { Input } from "../components/ui/Input";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { formatDateAR, formatCurrencyAR, formatNumberAR } from "../lib/formatters";
 import { DatePicker } from "../components/ui/DatePicker";
+import { EditOperationNotesDialog } from "../components/EditOperationNotesDialog";
 import {
   StrategyOperationFields,
   emptyStrategyOperationForm,
@@ -105,6 +106,12 @@ export const DailyOperatingResultsPage = () => {
   const [loadingEditPreview, setLoadingEditPreview] = useState(false);
   const [editConfirmOpen, setEditConfirmOpen] = useState(false);
   const [editApplying, setEditApplying] = useState(false);
+  const [notesTarget, setNotesTarget] = useState<{
+    id: string;
+    operationDate: string;
+    notes?: string | null;
+  } | null>(null);
+  const [loadingNotes, setLoadingNotes] = useState(false);
 
   const loadHistory = useCallback(() => {
     setLoadingHistory(true);
@@ -318,6 +325,36 @@ export const DailyOperatingResultsPage = () => {
         setEditStrategyForm(mapStrategyOperationToForm(data?.[0]));
       })
       .catch(() => setEditStrategyForm(emptyStrategyOperationForm()));
+  };
+
+  // Abre solo las observaciones de la operación del día: no recalcula nada.
+  const openNotes = async (row: HistoryRow) => {
+    try {
+      setLoadingNotes(true);
+      const res = (await api.getStrategyOperations({
+        from: row.date,
+        to: row.date,
+        per_page: 200,
+      })) as {
+        data?: { id: string; operationDate: string; notes?: string | null }[];
+      };
+      const operation = res?.data?.[0];
+      if (!operation) {
+        showAlert(
+          "Sin detalle de operación",
+          "Ese día no tiene el detalle de la operación cargado, así que no hay observaciones para editar.",
+        );
+        return;
+      }
+      setNotesTarget(operation);
+    } catch (e: unknown) {
+      showAlert(
+        "No se pudieron abrir las observaciones",
+        extractErrorMessage(e, "Error al cargar la operación"),
+      );
+    } finally {
+      setLoadingNotes(false);
+    }
   };
 
   const closeEdit = () => {
@@ -659,13 +696,23 @@ export const DailyOperatingResultsPage = () => {
                     {formatCurrencyAR(todayRow.amount_usd ?? 0)}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openEdit(todayRow)}
-                  className="inline-flex items-center rounded-md border border-b-default bg-dark-card px-2.5 py-1 text-xs font-medium text-t-muted hover:bg-dark-section"
-                >
-                  Editar
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void openNotes(todayRow)}
+                    disabled={loadingNotes}
+                    className="inline-flex items-center rounded-md border border-b-default bg-dark-card px-2.5 py-1 text-xs font-medium text-t-muted hover:bg-dark-section hover:text-primary disabled:opacity-50"
+                  >
+                    {loadingNotes ? "Abriendo…" : "Editar observaciones"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(todayRow)}
+                    className="inline-flex items-center rounded-md border border-b-default bg-dark-card px-2.5 py-1 text-xs font-medium text-t-muted hover:bg-dark-section"
+                  >
+                    Editar
+                  </button>
+                </div>
               </div>
             );
           })()
@@ -874,6 +921,17 @@ export const DailyOperatingResultsPage = () => {
         confirmVariant="primary"
         onConfirm={() => void applyEdit()}
         onClose={() => setEditConfirmOpen(false)}
+      />
+
+      <EditOperationNotesDialog
+        operation={notesTarget}
+        onClose={() => setNotesTarget(null)}
+        onSaved={() =>
+          setNotice({
+            type: "success",
+            message: "Observaciones guardadas. La operativa y el capital no cambiaron.",
+          })
+        }
       />
     </div>
   );

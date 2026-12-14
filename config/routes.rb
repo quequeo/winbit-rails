@@ -93,6 +93,7 @@ Rails.application.routes.draw do
       get 'strategy_operations', to: 'strategy_operations#index', format: false
       post 'strategy_operations', to: 'strategy_operations#create', format: false
       patch 'strategy_operations/:id', to: 'strategy_operations#update', format: false
+      patch 'strategy_operations/:id/notes', to: 'strategy_operations#update_notes', format: false
       delete 'strategy_operations/:id', to: 'strategy_operations#destroy', format: false
 
       get 'operation_day_captures', to: 'operation_day_captures#index', format: false
@@ -179,6 +180,7 @@ Rails.application.routes.draw do
         get 'strategy_operations', to: 'strategy_operations#index', format: false
         post 'strategy_operations', to: 'strategy_operations#create', format: false
         patch 'strategy_operations/:id', to: 'strategy_operations#update', format: false
+        patch 'strategy_operations/:id/notes', to: 'strategy_operations#update_notes', format: false
         delete 'strategy_operations/:id', to: 'strategy_operations#destroy', format: false
 
         get 'operation_day_captures', to: 'operation_day_captures#index', format: false

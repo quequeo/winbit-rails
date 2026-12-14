@@ -47,4 +47,65 @@ RSpec.describe 'Admin strategy operations', type: :request do
       expect(json.dig('data', 'source')).to eq('manual')
     end
   end
+
+  describe 'PATCH /api/admin/v1/strategy_operations/:id/notes' do
+    let!(:operation) do
+      StrategyOperation.create!(
+        operation_date: Date.new(2026, 12, 11),
+        asset: 'MNQ',
+        direction: 'SHORT',
+        result_label: 'NEGATIVO',
+        result_usd: -2900,
+        ratio: 1.1,
+        opened_at: '12:08',
+        closed_at: '12:30',
+        created_by: admin,
+        source: 'manual',
+      )
+    end
+
+    it 'changes only the notes and logs the edit' do
+      patch "/api/admin/v1/strategy_operations/#{operation.id}/notes",
+            params: { notes: '  3 minutos: entrada en la misma temporalidad que la zona.  ', asset: 'MES', result_usd: 100 },
+            as: :json
+
+      expect(response).to have_http_status(:ok)
+      operation.reload
+      expect(operation.notes).to eq('3 minutos: entrada en la misma temporalidad que la zona.')
+      expect(operation.asset).to eq('MNQ')
+      expect(operation.result_usd.to_f).to eq(-2900.0)
+      expect(operation.result_label).to eq('NEGATIVO')
+      expect(JSON.parse(response.body).dig('data', 'notes')).to eq(operation.notes)
+      expect(ActivityLog.last.action).to eq('edit_operation_notes')
+    end
+
+    it 'clears the notes when sent blank' do
+      operation.update!(notes: 'vieja')
+
+      patch "/api/admin/v1/strategy_operations/#{operation.id}/notes", params: { notes: '   ' }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(operation.reload.notes).to be_nil
+    end
+
+    it 'does not touch the daily operating result or the portfolios' do
+      expect {
+        patch "/api/admin/v1/strategy_operations/#{operation.id}/notes", params: { notes: 'nueva' }, as: :json
+      }.not_to change { [DailyOperatingResult.count, PortfolioHistory.count, Portfolio.pluck(:current_balance)] }
+    end
+
+    it 'requires the notes field' do
+      patch "/api/admin/v1/strategy_operations/#{operation.id}/notes", params: {}, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it 'returns 404 for an unknown operation' do
+      patch '/api/admin/v1/strategy_operations/00000000-0000-0000-0000-000000000000/notes',
+            params: { notes: 'x' },
+            as: :json
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end
