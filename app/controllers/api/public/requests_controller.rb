@@ -16,16 +16,13 @@ module Api
         asset = payload[:asset].presence
         replaces_request_id = payload[:replacesRequestId].presence
 
-        if email.blank?
-          return render_error('Email is required', status: :bad_request)
-        end
-        unless email.match?(/\A[^@\s]+@[^@\s]+\z/)
-          return render_error('Invalid email format', status: :bad_request)
+        unless current_investor
+          return render_error('Email is required', status: :bad_request) if email.blank?
+          return render_error('Invalid email format', status: :bad_request) unless email.match?(/\A[^@\s]+@[^@\s]+\z/)
         end
 
-        investor = find_investor_by_email(email: email, includes: [:portfolio], message: 'Investor not found')
+        investor = resolve_investor(email: email, includes: [:portfolio])
         return unless investor
-        return unless require_active_investor!(investor, message: 'Investor is not active')
 
         amount_num = BigDecimal(amount.to_s)
         if amount_num.nil? || amount_num <= 0
@@ -104,8 +101,9 @@ module Api
       end
 
       def cancel
-        email = cancel_params[:email].to_s.strip
-        investor = Investor.find_by(email: email) if email.present?
+        investor = cancel_investor
+        return if performed?
+
         req = investor&.investor_requests&.find_by(id: params[:id])
         return render_error('Request not found', status: :not_found) unless req
 
@@ -123,6 +121,15 @@ module Api
       end
 
       private
+
+      # Con llave, el inversor de la llave (403 si el mail es de otro). Sin llave
+      # (modo convivencia), el del mail, sin revelar si existe: siempre 404.
+      def cancel_investor
+        email = cancel_params[:email].to_s.strip.downcase
+        return resolve_investor(email: email) if current_investor
+
+        Investor.find_by(email: email) if email.present?
+      end
 
       def cancel_params
         params[:request].present? ? params.require(:request).permit(:email) : params.permit(:email)

@@ -40,6 +40,7 @@ export interface ApiInvestor {
   tradingFeeFrequency?: string;
   tradingFeePercentage?: number;
   hasPassword?: boolean;
+  activeSessionsCount?: number;
   portfolio?: ApiInvestorPortfolio;
 }
 

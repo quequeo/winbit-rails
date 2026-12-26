@@ -8,9 +8,15 @@ Documentación de los endpoints del backend. Base URL: `http://localhost:3000` (
 
 ## Autenticación
 
-La **API pública** no requiere token de admin. Los inversores se identifican por el email que viene en la URL o en el pedido. El servidor **no** valida ese email contra Firebase (no hay ningún código que lo haga): el ingreso con Google ocurre en la app.
+La **API pública** identifica al inversor por su **llave de sesión**: `Authorization: Bearer <token>`. La llave se obtiene con `POST /auth/login` (mail y clave) o `POST /auth/google` (constancia firmada de Firebase) y dura 30 días desde el último uso. El servidor guarda solo su SHA-256 en `investor_sessions`, una fila por dispositivo, así se puede cerrar la sesión de un celular desde el admin. Al cambiar la clave (desde la app, con "Olvidé mi contraseña" o desde el admin) se cierran las sesiones.
 
-Los únicos endpoints públicos que verifican una clave son `POST /auth/login` y `POST /auth/change_password`: tienen límite de intentos y anotan cada intento en `investor_login_events` (ver abajo).
+- **Con llave:** el inversor sale de la llave. Si el pedido trae además un email (en la URL o en el cuerpo) tiene que ser el de la llave; si no, **403** `No tenés acceso a los datos de otra cuenta`. Una llave vencida, cerrada o desconocida da **401** con `code: "session_required"` (la app manda a iniciar sesión). Una llave de un inversor desactivado da 403.
+- **Sin llave (modo convivencia):** mientras `PUBLIC_API_REQUIRE_TOKEN` no sea `true`, el pedido viejo por email sigue andando como antes, pero queda contado en `legacy_public_api_calls` (por día, acción y email). El admin lo ve en Configuración → "Seguridad de la app del inversor".
+- **Con `PUBLIC_API_REQUIRE_TOKEN=true`:** todo pedido sin llave da 401 `session_required`, salvo `auth/login`, `auth/google`, `auth/password_reset`, `auth/password_reset/confirm` y `push/config`.
+
+Las rutas `investor/me`, `investor/me/history`, `investor/me/withdrawal_fee_preview` e `investor/me/monthly_report` son iguales a las de `investor/:email`, pero sin email: requieren llave.
+
+Los endpoints de ingreso y de clave tienen límite de intentos y anotan cada intento en `investor_login_events` (ver abajo).
 
 La **API admin** requiere sesión de admin (Google OAuth). Los endpoints admin devuelven 401 si no hay sesión válida.
 
@@ -188,9 +194,13 @@ Login con email y contraseña (inversores con password).
   "investor": {
     "email": "user@example.com",
     "name": "Juan"
-  }
+  },
+  "token": "<llave de sesión>",
+  "expiresAt": "2027-01-25T15:00:00Z"
 }
 ```
+
+`token` es la llave de sesión de este dispositivo: se manda en `Authorization: Bearer <token>` en los pedidos siguientes. Se ve solo en esta respuesta.
 
 **Errores:**
 - 400: falta el email o la clave.
@@ -198,7 +208,49 @@ Login con email y contraseña (inversores con password).
 - 403 `Tu cuenta está desactivada`: solo si la clave es correcta.
 - 429 `Demasiados intentos. Probá de nuevo en unos minutos.` (con `Retry-After`): más de 5 intentos por minuto desde la misma IP, o 10 intentos fallidos en la última hora para ese email (sumando login y cambio de clave).
 
-Vale la clave propia del inversor o la clave compartida (`INVESTOR_SHARED_LOGIN_PASSWORD`; no vale para cuentas Gmail sin clave propia). Cada intento queda en la tabla `investor_login_events` con `auth_method` (`own_password` / `shared_password`), `success`, `failure_reason`, IP y navegador; nunca la clave. El ingreso con Google no pasa por el servidor y no se registra.
+Vale la clave propia del inversor o la clave compartida (`INVESTOR_SHARED_LOGIN_PASSWORD`; no vale para cuentas Gmail sin clave propia). Cada intento queda en la tabla `investor_login_events` con `auth_method` (`own_password` / `shared_password` / `google`), `success`, `failure_reason`, IP y navegador; nunca la clave.
+
+---
+
+### POST /api/public/v1/auth/google
+
+Ingreso con Google. La app manda la constancia firmada que entrega Firebase (`currentUser.getIdToken()`).
+
+**Body:** `{ "idToken": "<Firebase ID token>" }`
+
+**Respuesta 200:** igual que `auth/login` (`investor`, `token`, `expiresAt`).
+
+El servidor verifica la firma con las claves públicas de Google (`securetoken@system.gserviceaccount.com`, cacheadas según `Cache-Control`), `alg = RS256`, `aud = FIREBASE_PROJECT_ID`, `iss = https://securetoken.google.com/<FIREBASE_PROJECT_ID>`, vencimiento, `iat`/`auth_time`, `sub` no vacío, `email_verified = true` y `firebase.sign_in_provider = google.com` (rechaza sesiones anónimas).
+
+**Errores:**
+- 401 `code: "invalid_google_token"`: la constancia no es válida.
+- 403 `code: "not_registered"` (`Investor not found in database`) o `code: "inactive"` (`Investor account is not active`).
+- 503 `code: "google_unavailable"`: falta `FIREBASE_PROJECT_ID` en el servidor. La app sigue sin llave (modo convivencia).
+- 429: mismo límite por IP que el login.
+
+---
+
+### POST /api/public/v1/auth/logout
+
+Cierra la sesión de este dispositivo (la de la llave del pedido). **204** siempre.
+
+---
+
+### POST /api/public/v1/auth/password_reset
+
+"Olvidé mi contraseña". **Body:** `{ "email": "user@example.com" }`.
+
+**Respuesta 200** siempre igual, exista o no la cuenta: `{ "message": "Si el email corresponde a una cuenta de Winbit, te enviamos un enlace..." }`. Si es de un inversor activo, le llega un mail (sale siempre, no pasa por NotificationGate) con un enlace a `FRONTEND_URL/reset-password?token=...` que **vence en 1 hora y sirve una sola vez** (`generates_token_for :password_reset`, atado a `password_digest`: deja de valer apenas cambia la clave). Hasta 3 mails por hora por email; 5 pedidos por minuto por IP. 400 si falta el email.
+
+---
+
+### POST /api/public/v1/auth/password_reset/confirm
+
+**Body:** `{ "token": "<del enlace>", "new_password": "nueva123" }`
+
+**Respuesta 200:** `{ "message": "Listo, ya podés ingresar con tu nueva contraseña." }`. Cierra todas las sesiones del inversor. No inicia sesión: el inversor entra con la clave nueva.
+
+**Errores:** 400 (faltan datos), 422 `code: "invalid_reset_token"` (enlace vencido, ya usado o de un inversor inactivo), 422 (clave < 6 caracteres), 429.
 
 ---
 
@@ -220,6 +272,8 @@ Cambiar contraseña del inversor.
 **Errores:** 400 (faltan campos), 401 `Contraseña actual incorrecta` (también si la cuenta no existe o es Gmail sin clave propia), 422 (nueva contraseña < 6 caracteres), 429 (mismo límite que el login).
 
 Como contraseña actual vale **solo la clave propia** del inversor: la clave compartida no sirve para cambiar la clave.
+
+Con llave, el `email` es opcional (si viene tiene que ser el de la llave; si no, 403) y se cierran las sesiones de los **otros** dispositivos; la de este sigue abierta. Sin llave se cierran todas.
 
 ---
 
@@ -298,6 +352,7 @@ Requiere sesión de admin. Usada por el backoffice.
 | PATCH | `/investors/:id` | Actualizar inversor |
 | DELETE | `/investors/:id` | Eliminar inversor |
 | POST | `/investors/:id/toggle_status` | Activar/desactivar |
+| POST | `/investors/:id/revoke_sessions` | Cierra la sesión del inversor en todos sus dispositivos (`{ data: { revoked: N } }`). Queda en el registro de actividad. El listado `/investors` trae `activeSessionsCount`. |
 | POST | `/investors/:id/referral_commissions` | Aplicar comisión por referido |
 | GET | `/requests` | Lista de solicitudes |
 | POST | `/requests` | Crear solicitud |
@@ -345,6 +400,7 @@ Requiere sesión de admin. Usada por el backoffice.
 | GET | `/referral_commissions` | Comisiones por referido |
 | GET | `/settings` | Configuración |
 | PATCH | `/settings` | Actualizar configuración |
+| GET | `/app_security` | Pasaje a sesiones con llave de la app del inversor: `tokenRequired` (`PUBLIC_API_REQUIRE_TOKEN`), `googleLoginConfigured` (`FIREBASE_PROJECT_ID`), `activeSessions`, `investorsWithSession` y `legacyCalls` (pedidos sin llave de los últimos 7 días: `totalCalls`, `emails`, `lastCalledAt`). |
 | GET | `/activity_logs` | Log de actividad |
 
 ---

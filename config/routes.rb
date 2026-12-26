@@ -8,6 +8,16 @@ Rails.application.routes.draw do
     namespace :public do
       post 'auth/login', to: 'auth#login', format: false
       post 'auth/change_password', to: 'auth#change_password', format: false
+      post 'auth/google', to: 'auth#google', format: false
+      post 'auth/logout', to: 'auth#logout', format: false
+      post 'auth/password_reset', to: 'auth#password_reset', format: false
+      post 'auth/password_reset/confirm', to: 'auth#password_reset_confirm', format: false
+
+      # Con llave de sesión: el inversor sale de la llave, no del mail.
+      get 'investor/me/history', to: 'investors#history', format: false
+      get 'investor/me/withdrawal_fee_preview', to: 'investors#withdrawal_fee_preview', format: false
+      get 'investor/me/monthly_report', to: 'monthly_report_pdfs#show', format: false
+      get 'investor/me', to: 'investors#show', format: false
 
       get 'investor/*email/history', to: 'investors#history', format: false
       get 'investor/*email/withdrawal_fee_preview', to: 'investors#withdrawal_fee_preview', format: false
@@ -26,6 +36,16 @@ Rails.application.routes.draw do
       scope :v1 do
         post 'auth/login', to: 'auth#login', format: false
         post 'auth/change_password', to: 'auth#change_password', format: false
+        post 'auth/google', to: 'auth#google', format: false
+        post 'auth/logout', to: 'auth#logout', format: false
+        post 'auth/password_reset', to: 'auth#password_reset', format: false
+        post 'auth/password_reset/confirm', to: 'auth#password_reset_confirm', format: false
+
+        # Con llave de sesión: el inversor sale de la llave, no del mail.
+        get 'investor/me/history', to: 'investors#history', format: false
+        get 'investor/me/withdrawal_fee_preview', to: 'investors#withdrawal_fee_preview', format: false
+        get 'investor/me/monthly_report', to: 'monthly_report_pdfs#show', format: false
+        get 'investor/me', to: 'investors#show', format: false
 
         get 'investor/*email/history', to: 'investors#history', format: false
         get 'investor/*email/withdrawal_fee_preview', to: 'investors#withdrawal_fee_preview', format: false
@@ -51,6 +71,7 @@ Rails.application.routes.draw do
 
       resources :investors, only: [:index, :show, :create, :update, :destroy], format: false do
         post 'toggle_status', on: :member
+        post 'revoke_sessions', on: :member
         post 'referral_commissions', on: :member
         get 'monthly_report', on: :member, to: 'investor_monthly_reports#show'
       end
@@ -77,6 +98,8 @@ Rails.application.routes.draw do
       end
 
       get 'settings', to: 'settings#index', format: false
+
+      get 'app_security', to: 'app_security#show', format: false
       patch 'settings', to: 'settings#update', format: false
 
       get 'activity_logs', to: 'activity_logs#index', format: false
@@ -138,6 +161,7 @@ Rails.application.routes.draw do
 
         resources :investors, only: [:index, :show, :create, :update, :destroy], format: false do
           post 'toggle_status', on: :member
+          post 'revoke_sessions', on: :member
           post 'referral_commissions', on: :member
           get 'monthly_report', on: :member, to: 'investor_monthly_reports#show'
         end
@@ -164,6 +188,8 @@ Rails.application.routes.draw do
         end
 
         get 'settings', to: 'settings#index', format: false
+
+        get 'app_security', to: 'app_security#show', format: false
         patch 'settings', to: 'settings#update', format: false
 
         get 'activity_logs', to: 'activity_logs#index', format: false

@@ -9,10 +9,18 @@ class Investor < ApplicationRecord
   has_many :trading_fees, dependent: :destroy
   has_many :investor_requests, dependent: :destroy
   has_many :push_subscriptions, dependent: :destroy
+  has_many :investor_sessions, dependent: :delete_all
   has_many :investor_monthly_annex_rows, dependent: :destroy
   has_many :investor_monthly_report_pdfs, dependent: :destroy
 
   before_destroy :nullify_trading_fee_withdrawal_references
+
+  # Enlace de "Olvidé mi contraseña": vence en 1 hora y sirve una sola vez,
+  # porque deja de valer apenas cambia la clave (password_digest).
+  PASSWORD_RESET_TTL = 1.hour
+  generates_token_for :password_reset, expires_in: PASSWORD_RESET_TTL do
+    password_digest
+  end
 
   before_validation :normalize_email
 

@@ -43,3 +43,6 @@ gem "grover", "~> 1.2"
 
 # Avisos al celular del inversor (Web Push, claves VAPID en VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY)
 gem "web-push", "~> 3.0"
+
+# Verificación de la constancia firmada de Firebase (ingreso con Google del inversor)
+gem "jwt", "~> 3.1"
