@@ -12,7 +12,7 @@ La **API pública** no requiere token de admin. Los inversores se identifican po
 
 Los únicos endpoints públicos que verifican una clave son `POST /auth/login` y `POST /auth/change_password`: tienen límite de intentos y anotan cada intento en `investor_login_events` (ver abajo).
 
-La **API admin** requiere sesión de admin (Google OAuth). Los endpoints admin devuelven 401 si no hay sesión válida.
+La **API admin** requiere sesión de admin (Google OAuth) y, además, la verificación en dos pasos: el código de 6 números de una app autenticadora (TOTP) o un código de respaldo de un solo uso. Sin sesión devuelven 401. Con sesión pero sin el código devuelven 403 `{ "code": "two_factor_required", "setupRequired": true|false }` (`setupRequired: true` = todavía no la activó). La verificación queda en la cookie de sesión, atada al admin y a su activación, y vence a las 12 horas o al salir. 5 códigos mal seguidos bloquean 15 minutos (429 `two_factor_locked`).
 
 ---
 
@@ -291,6 +291,11 @@ Requiere sesión de admin. Usada por el backoffice.
 |--------|----------|-------------|
 | POST | `/auth/login` | Login admin (email + password) |
 | GET | `/session` | Sesión actual |
+| GET | `/two_factor` | Estado de la verificación en dos pasos (`enabled`, `setupRequired`, `verified`, `locked`, `backupCodesRemaining`). No pide el código. |
+| POST | `/two_factor/setup` | Genera el secreto (sin activar) y devuelve `secret`, `otpauthUri` y `qrSvg`. 409 si ya está activada. |
+| POST | `/two_factor/enable` | `{ code }`: activa con el primer código de la app y devuelve `backupCodes` (10, se muestran una sola vez). Deja la sesión verificada. |
+| POST | `/two_factor/verify` | `{ code }` o `{ backup_code }`: verifica la sesión. Devuelve `usedBackupCode` y `backupCodesRemaining`. 422 si el código no sirve, 429 si está bloqueada. |
+| POST | `/two_factor/backup_codes` | `{ code }`: códigos de respaldo nuevos (los anteriores dejan de servir). Pide la sesión ya verificada. |
 | GET | `/dashboard` | Resumen del dashboard |
 | GET | `/investors` | Lista de inversores |
 | GET | `/investors/:id` | Detalle de inversor |
@@ -346,6 +351,7 @@ Requiere sesión de admin. Usada por el backoffice.
 | GET | `/settings` | Configuración |
 | PATCH | `/settings` | Actualizar configuración |
 | GET | `/activity_logs` | Log de actividad |
+| POST | `/admins/:id/reset_two_factor` | Superadmin: reinicia la verificación en dos pasos de otro admin (perdió el celular); la activa de nuevo al entrar. No sobre la propia. Avisa por mail al admin y queda en el log. |
 
 ---
 

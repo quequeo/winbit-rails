@@ -1,0 +1,10 @@
+Seguridad de tu cuenta de admin
+
+<%= @summary %>
+
+Cuándo: <%= @happened_at_label %>
+<% if @ip.present? %>Desde la dirección IP: <%= @ip %>
+<% end %>
+¿No fuiste vos? Avisale enseguida a otro Super Admin para que reinicie tu verificación y revisá la seguridad de tu cuenta de Google.
+
+Ir al panel: <%= @panel_url %>

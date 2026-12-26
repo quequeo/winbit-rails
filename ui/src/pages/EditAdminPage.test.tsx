@@ -9,6 +9,11 @@ vi.mock("../lib/api", () => ({
   api: {
     getAdminAdmins: vi.fn(),
     updateAdmin: vi.fn(),
+    getAdminSession: vi.fn().mockResolvedValue({
+      data: { email: "super@test.com", superadmin: true },
+    }),
+    resetAdminTwoFactor: vi.fn(),
+    regenerateBackupCodes: vi.fn(),
   },
 }));
 
@@ -67,5 +72,63 @@ describe("EditAdminPage", () => {
         }),
       );
     });
+  });
+
+  it("lets a Super Admin reset the verification of an admin who lost the phone", async () => {
+    vi.mocked(api.getAdminAdmins).mockResolvedValue({
+      data: [
+        {
+          id: "1",
+          email: "admin1@test.com",
+          role: "ADMIN",
+          two_factor_enabled: true,
+        },
+      ],
+    });
+    vi.mocked(api.resetAdminTwoFactor).mockResolvedValue(null);
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Reiniciar verificación (perdió el celular)",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Reiniciar" }));
+
+    expect(api.resetAdminTwoFactor).toHaveBeenCalledWith("1");
+    expect(await screen.findByText("Sin activar")).toBeInTheDocument();
+  });
+
+  it("lets admins create new backup codes for themselves, not reset their own", async () => {
+    vi.mocked(api.getAdminAdmins).mockResolvedValue({
+      data: [
+        {
+          id: "1",
+          email: "super@test.com",
+          role: "SUPERADMIN",
+          two_factor_enabled: true,
+        },
+      ],
+    });
+    vi.mocked(api.regenerateBackupCodes).mockResolvedValue({
+      data: { backupCodes: ["wxyz-2345"] },
+    });
+    const user = userEvent.setup();
+    renderRoute();
+
+    await user.type(
+      await screen.findByLabelText(/Escribí el código de tu app/),
+      "123456",
+    );
+    await user.click(screen.getByRole("button", { name: "Generar" }));
+
+    expect(api.regenerateBackupCodes).toHaveBeenCalledWith("123456");
+    expect(await screen.findByText("wxyz-2345")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Reiniciar verificación (perdió el celular)",
+      }),
+    ).not.toBeInTheDocument();
   });
 });

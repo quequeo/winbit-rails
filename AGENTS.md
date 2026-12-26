@@ -247,7 +247,7 @@ bundle exec rspec && npm --prefix ui run test:run
 
 ## 10) Seguridad
 
-- Auth admin: Google OAuth2 vía Devise (sesión basada en cookies).
+- Auth admin: Google OAuth2 vía Devise (sesión basada en cookies). Además, verificación en dos pasos obligatoria para todos los admins (`AdminTwoFactorGate` en `Api::Admin::BaseController`, `UserTwoFactor` en `User`): código TOTP de una app autenticadora o código de respaldo de un solo uso. El secreto se guarda cifrado con una clave derivada de `secret_key_base` (si se rota, todos vuelven a activarla) y los códigos de respaldo solo como HMAC. Si alguien pierde el celular y los códigos: otro Super Admin la reinicia desde Editar admin, o `bin/rails "admin:reset_two_factor[email]"`. En los request specs se da por verificada salvo con `two_factor: true`.
 - Roles: `ADMIN` (lectura + operaciones básicas), `SUPERADMIN` (todo).
 - Strong params en todo controller.
 - Brakeman sin warnings críticos (excluir `EOLRuby` en CI).

@@ -1,8 +1,8 @@
 module Api
   module Admin
     class AdminsController < BaseController
-      before_action :require_superadmin!, only: [:create, :update, :destroy]
-      before_action :set_admin, only: [:update, :destroy]
+      before_action :require_superadmin!, only: [:create, :update, :destroy, :reset_two_factor]
+      before_action :set_admin, only: [:update, :destroy, :reset_two_factor]
 
       def index
         admins = User.order(created_at: :desc).map { |admin| AdminUserSerializer.new(admin).as_json }
@@ -61,7 +61,26 @@ module Api
         head :no_content
       end
 
+      # Para quien perdió el celular y los códigos de respaldo: la próxima vez que
+      # entre, vuelve a activar la verificación con el celular nuevo.
+      def reset_two_factor
+        if @admin.id == current_user.id
+          return render_error('Pedile a otro Super Admin que reinicie tu verificación', status: :forbidden)
+        end
+
+        @admin.reset_two_factor!
+        ActivityLogger.log(user: current_user, action: 'reset_admin_two_factor', target: @admin)
+        notify_two_factor_reset(@admin)
+        head :no_content
+      end
+
       private
+
+      def notify_two_factor_reset(admin)
+        AdminMailer.two_factor_notice(admin, :reset, ip: request.remote_ip).deliver_now
+      rescue StandardError => e
+        Rails.logger.error("[admin-2fa] no se pudo enviar el aviso de reinicio: #{e.class}: #{e.message}")
+      end
 
       def set_admin
         @admin = find_record!(model: User, id: params[:id], message: 'Admin no encontrado')

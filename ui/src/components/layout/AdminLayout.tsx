@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
+import {
+  TWO_FACTOR_REQUIRED_EVENT,
+  TWO_FACTOR_REQUIRED_MESSAGE,
+} from "../../lib/twoFactor";
 import logo from "../../assets/winbit-logo.png";
 
 const linkBase =
@@ -23,6 +27,13 @@ export const AdminLayout = () => {
   const [pendingEmails, setPendingEmails] = useState(0);
 
   useEffect(() => {
+    const goToTwoFactor = () => navigate("/two-factor", { replace: true });
+    window.addEventListener(TWO_FACTOR_REQUIRED_EVENT, goToTwoFactor);
+    return () =>
+      window.removeEventListener(TWO_FACTOR_REQUIRED_EVENT, goToTwoFactor);
+  }, [navigate]);
+
+  useEffect(() => {
     let isMounted = true;
     api
       .getAdminSession()
@@ -34,6 +45,10 @@ export const AdminLayout = () => {
         if (!isMounted) return;
         if (e?.message === "Unauthorized") {
           navigate("/login", { replace: true });
+          return;
+        }
+        if (e?.message === TWO_FACTOR_REQUIRED_MESSAGE) {
+          navigate("/two-factor", { replace: true });
           return;
         }
         setError(e?.message || "Error");

@@ -10,6 +10,7 @@ import { ActivityLogsPage } from "./pages/ActivityLogsPage";
 import { ComisionesHubPage } from "./pages/ComisionesHubPage";
 import { OperativaHubPage } from "./pages/OperativaHubPage";
 import { LoginPage } from "./pages/LoginPage";
+import { TwoFactorPage } from "./pages/TwoFactorPage";
 import { CampaignsPage } from "./pages/CampaignsPage";
 import { OutgoingEmailsPage } from "./pages/OutgoingEmailsPage";
 import { MonthlyReportPdfsPage } from "./pages/MonthlyReportPdfsPage";
@@ -19,6 +20,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/two-factor" element={<TwoFactorPage />} />
 
         <Route element={<AdminLayout />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />

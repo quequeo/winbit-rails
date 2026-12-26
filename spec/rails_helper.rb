@@ -73,6 +73,14 @@ RSpec.configure do |config|
   # Devise helpers for request specs (sign_in/sign_out)
   config.include Devise::Test::IntegrationHelpers, type: :request
 
+  # El backoffice pide la verificación en dos pasos (AdminTwoFactorGate). Los specs
+  # que no la prueban la dan por hecha; los que sí la prueban llevan two_factor: true.
+  config.before(:each, type: :request) do |example|
+    next if example.metadata[:two_factor]
+
+    allow_any_instance_of(Api::Admin::BaseController).to receive(:two_factor_verified?).and_return(true)
+  end
+
   # Include TimeHelpers for time manipulation in tests (travel_to, etc.)
   config.include ActiveSupport::Testing::TimeHelpers
 

@@ -90,6 +90,37 @@ class AdminMailer < ApplicationMailer
     )
   end
 
+  TWO_FACTOR_EVENTS = {
+    enabled: {
+      subject: "Activaste la verificación en dos pasos",
+      summary: "Se activó la verificación en dos pasos en tu cuenta de admin. Desde ahora, además de entrar con Google, el panel te pide el código de tu app autenticadora.",
+    },
+    backup_code_used: {
+      subject: "Se usó un código de respaldo",
+      summary: "Alguien entró a tu cuenta de admin con uno de tus códigos de respaldo. Cada código sirve una sola vez.",
+    },
+    backup_codes_regenerated: {
+      subject: "Tenés códigos de respaldo nuevos",
+      summary: "Se generaron códigos de respaldo nuevos para tu cuenta de admin. Los anteriores ya no sirven.",
+    },
+    reset: {
+      subject: "Se reinició tu verificación en dos pasos",
+      summary: "Un Super Admin reinició la verificación en dos pasos de tu cuenta. La próxima vez que entres al panel vas a tener que activarla de nuevo con tu celular.",
+    },
+  }.freeze
+
+  # Aviso de seguridad al propio admin. Sale siempre, sin pasar por las
+  # preferencias de notificación: si no fue él, tiene que enterarse.
+  def two_factor_notice(user, event, ip: nil)
+    info = TWO_FACTOR_EVENTS.fetch(event.to_sym)
+    @summary = info[:summary]
+    @ip = ip
+    @happened_at_label = Time.current.in_time_zone("America/Argentina/Buenos_Aires").strftime("%d/%m/%Y – %H:%M hs")
+    @panel_url = backoffice_url("/")
+
+    mail(to: user.email, subject: "[Winbit] #{info[:subject]}")
+  end
+
   private
 
   def operations_inbox

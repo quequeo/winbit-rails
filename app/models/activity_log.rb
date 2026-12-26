@@ -39,6 +39,10 @@ class ActivityLog < ApplicationRecord
     schedule_outgoing_email
     unschedule_outgoing_email
     regenerate_outgoing_email
+    enable_admin_two_factor
+    use_admin_backup_code
+    regenerate_admin_backup_codes
+    reset_admin_two_factor
   ].freeze
 
   validates :action, presence: true, inclusion: { in: ACTIONS }
@@ -88,5 +92,9 @@ class ActivityLog < ApplicationRecord
     'schedule_outgoing_email' => 'Correo programado',
     'unschedule_outgoing_email' => 'Programación de correo cancelada',
     'regenerate_outgoing_email' => 'Correo actualizado con el formato vigente',
+    'enable_admin_two_factor' => 'Verificación en dos pasos activada',
+    'use_admin_backup_code' => 'Ingreso con código de respaldo',
+    'regenerate_admin_backup_codes' => 'Códigos de respaldo nuevos',
+    'reset_admin_two_factor' => 'Verificación en dos pasos reiniciada',
   }.freeze
 end

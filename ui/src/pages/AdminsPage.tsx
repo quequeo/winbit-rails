@@ -266,6 +266,7 @@ export const AdminsPage = () => {
                 <th className="py-2">Nombre</th>
                 <th className="py-2">Rol</th>
                 <th className="py-2">Notificaciones</th>
+                <th className="py-2">Dos pasos</th>
                 <th className="py-2 text-right">Acciones</th>
               </tr>
             </thead>
@@ -289,6 +290,13 @@ export const AdminsPage = () => {
                     {(a.notify_deposit_created ? 1 : 0) +
                       (a.notify_withdrawal_created ? 1 : 0)}{" "}
                     / 2 activas
+                  </td>
+                  <td className="py-2 text-xs">
+                    {a.two_factor_enabled ? (
+                      <span className="text-success">Activada</span>
+                    ) : (
+                      <span className="text-warning">Sin activar</span>
+                    )}
                   </td>
                   <td className="py-2 text-right">
                     <div className="flex gap-2 justify-end">

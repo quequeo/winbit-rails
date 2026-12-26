@@ -4,6 +4,150 @@ import { api } from "../lib/api";
 import type { ApiAdmin } from "../types";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { BackupCodesPanel } from "../components/BackupCodesPanel";
+
+const apiErrorText = (e: unknown, fallback: string) => {
+  const message = e instanceof Error ? e.message : "";
+  try {
+    const parsed = JSON.parse(message);
+    if (parsed?.error) return String(parsed.error);
+  } catch {
+    // no es JSON
+  }
+  return fallback;
+};
+
+type TwoFactorCardProps = {
+  adminId: string;
+  enabled: boolean;
+  isSelf: boolean;
+  canReset: boolean;
+  onReset: () => void;
+};
+
+// Estado de la verificación en dos pasos. Un Super Admin la reinicia a otro
+// admin que perdió el celular; cada uno genera sus códigos de respaldo nuevos.
+const TwoFactorCard = ({
+  adminId,
+  enabled,
+  isSelf,
+  canReset,
+  onReset,
+}: TwoFactorCardProps) => {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const reset = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await api.resetAdminTwoFactor(adminId);
+      setMessage(
+        "Listo. La próxima vez que entre, va a activar la verificación con su celular.",
+      );
+      onReset();
+    } catch (e) {
+      setMessage(apiErrorText(e, "No se pudo reiniciar la verificación."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const regenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = (await api.regenerateBackupCodes(code)) as {
+        data: { backupCodes: string[] };
+      };
+      setCodes(res.data.backupCodes);
+      setCode("");
+    } catch (err) {
+      setMessage(apiErrorText(err, "No se pudieron generar los códigos."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="admin-card p-6 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-t-primary">
+          Verificación en dos pasos
+        </p>
+        <span
+          className={`text-xs ${enabled ? "text-success" : "text-warning"}`}
+        >
+          {enabled ? "Activada" : "Sin activar"}
+        </span>
+      </div>
+      <p className="text-xs text-t-dim">
+        Para entrar al panel se pide, además de Google, el código de una app
+        autenticadora en el celular.
+        {enabled ? "" : " Se activa la próxima vez que este admin entre."}
+      </p>
+
+      {enabled && canReset && !isSelf ? (
+        <Button
+          type="button"
+          variant="destructive"
+          size="sm"
+          disabled={busy}
+          onClick={() => setConfirmOpen(true)}
+        >
+          Reiniciar verificación (perdió el celular)
+        </Button>
+      ) : null}
+
+      {enabled && isSelf ? (
+        <form onSubmit={regenerate} className="space-y-2">
+          <label
+            htmlFor="regenerate-code"
+            className="block text-xs text-t-muted"
+          >
+            Códigos de respaldo nuevos (los anteriores dejan de servir). Escribí
+            el código de tu app:
+          </label>
+          <div className="flex gap-2">
+            <Input
+              id="regenerate-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              placeholder="123456"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={busy || code.length !== 6}
+            >
+              Generar
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
+      {codes.length > 0 ? <BackupCodesPanel codes={codes} /> : null}
+      {message ? <p className="text-sm text-t-muted">{message}</p> : null}
+
+      <ConfirmDialog
+        isOpen={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={reset}
+        title="Reiniciar verificación en dos pasos"
+        message="Usalo solo si este admin perdió el celular y sus códigos de respaldo. La próxima vez que entre va a tener que activarla de nuevo, y le llega un mail avisando."
+        confirmText="Reiniciar"
+      />
+    </div>
+  );
+};
 
 const WinbitCheckbox = ({
   checked,
@@ -50,6 +194,23 @@ export const EditAdminPage = () => {
     notify_deposit_created: true,
     notify_withdrawal_created: true,
   });
+  const [savedEmail, setSavedEmail] = useState("");
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [viewer, setViewer] = useState<{
+    email: string;
+    superadmin: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    api
+      .getAdminSession()
+      .then((res) => {
+        const data = (res as { data?: { email: string; superadmin: boolean } })
+          ?.data;
+        if (data) setViewer(data);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     api
@@ -69,6 +230,8 @@ export const EditAdminPage = () => {
           notify_deposit_created: adm.notify_deposit_created ?? true,
           notify_withdrawal_created: adm.notify_withdrawal_created ?? true,
         });
+        setSavedEmail(adm.email || "");
+        setTwoFactorEnabled(Boolean(adm.two_factor_enabled));
       })
       .catch((e) => setError(e.message || "Error al cargar admin"))
       .finally(() => setLoading(false));
@@ -209,6 +372,19 @@ export const EditAdminPage = () => {
           </div>
         </form>
       </div>
+
+      {id ? (
+        <TwoFactorCard
+          adminId={id}
+          enabled={twoFactorEnabled}
+          isSelf={
+            Boolean(viewer?.email) &&
+            viewer?.email.toLowerCase() === savedEmail.toLowerCase()
+          }
+          canReset={Boolean(viewer?.superadmin)}
+          onReset={() => setTwoFactorEnabled(false)}
+        />
+      ) : null}
     </div>
   );
 };
