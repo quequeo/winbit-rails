@@ -2,7 +2,7 @@ module Api
   module Admin
     class InvestorsController < BaseController
       before_action :require_superadmin!, only: [:destroy]
-      before_action :set_investor, only: [:update, :toggle_status, :destroy]
+      before_action :set_investor, only: [:update, :toggle_status, :revoke_sessions, :destroy]
       before_action :set_investor_with_associations, only: [:show]
       before_action :set_investor_with_portfolio, only: [:referral_commissions]
 
@@ -29,8 +29,11 @@ module Api
           investors = investors.order(created_at: sort_order)
         end
 
+        active_sessions = InvestorSession.active.group(:investor_id).count
         render json: {
-          data: investors.map { |inv| AdminInvestorSerializer.new(inv).as_json }
+          data: investors.map do |inv|
+            AdminInvestorSerializer.new(inv, active_sessions_count: active_sessions[inv.id]).as_json
+          end
         }
       end
 
@@ -66,7 +69,10 @@ module Api
       end
 
       def update
-        @investor.update!(investor_update_params)
+        attrs = investor_update_params
+        @investor.update!(attrs)
+        # Clave nueva: se cierran las sesiones abiertas del inversor en todos sus celulares.
+        InvestorSession.revoke_all_for!(@investor, reason: 'password_changed') if attrs.key?(:password)
 
         ActivityLogger.log(
           user: current_user,
@@ -91,6 +97,21 @@ module Api
         )
 
         head :no_content
+      end
+
+      # Cierra la sesión del inversor en todos sus celulares (por ejemplo, si
+      # perdió uno). La próxima vez que abra la app tiene que ingresar de nuevo.
+      def revoke_sessions
+        revoked = InvestorSession.revoke_all_for!(@investor, reason: 'admin')
+
+        ActivityLogger.log(
+          user: current_user,
+          action: 'revoke_investor_sessions',
+          target: @investor,
+          metadata: { amount: revoked }
+        )
+
+        render json: { data: { revoked: revoked } }
       end
 
       # POST /api/admin/investors/:id/referral_commissions

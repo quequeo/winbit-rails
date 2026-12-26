@@ -130,6 +130,8 @@ winbit-rails/
 | `Wallet` | `wallets` | Assets: `USDT`/`USDC`. Networks: `TRC20`/`BEP20`/`ERC20`/`POLYGON`. |
 | `ActivityLog` | `activity_logs` | `belongs_to :user`, `belongs_to :target` (polymorphic). Auditoría de acciones admin. |
 | `AppSetting` | `app_settings` | Key-value para configuración global. |
+| `InvestorSession` | `investor_sessions` | `belongs_to :investor`. Llave de sesión de la app del inversor, una por dispositivo: solo el SHA-256 del token, vence a los 30 días sin uso, se revoca (logout, cambio de clave, admin). |
+| `LegacyPublicApiCall` | `legacy_public_api_calls` | Pedidos a la API pública sin llave (app vieja), contados por día, acción y email. |
 
 ### Reglas de modelos
 
@@ -248,6 +250,7 @@ bundle exec rspec && npm --prefix ui run test:run
 ## 10) Seguridad
 
 - Auth admin: Google OAuth2 vía Devise (sesión basada en cookies).
+- Auth inversores (API pública): llave de sesión `Authorization: Bearer` (`InvestorAuthentication` en `Api::Public::BaseController`, `current_investor`). Se obtiene con `auth/login` o `auth/google` (Firebase ID token verificado con `FirebaseIdTokenVerifier`). Con llave, un email de otro inversor da 403. Sin llave, modo convivencia mientras `PUBLIC_API_REQUIRE_TOKEN` no sea `true`. Ver `API.md`.
 - Roles: `ADMIN` (lectura + operaciones básicas), `SUPERADMIN` (todo).
 - Strong params en todo controller.
 - Brakeman sin warnings críticos (excluir `EOLRuby` en CI).

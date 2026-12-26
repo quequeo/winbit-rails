@@ -9,6 +9,7 @@ vi.mock("../lib/api", () => ({
   api: {
     getAdminInvestors: vi.fn(),
     updateInvestor: vi.fn(),
+    revokeInvestorSessions: vi.fn(),
   },
 }));
 
@@ -118,5 +119,59 @@ describe("EditInvestorPage", () => {
     ) as HTMLInputElement;
     expect(input.value).toHaveLength(10);
     expect(input.type).toBe("text");
+  });
+
+  it("closes the investor sessions after confirming", async () => {
+    vi.mocked(api.getAdminInvestors).mockResolvedValue({
+      data: [
+        {
+          id: "1",
+          email: "inv@test.com",
+          name: "Investor One",
+          status: "ACTIVE",
+          activeSessionsCount: 2,
+        },
+      ],
+    } as { data?: unknown[] });
+    vi.mocked(api.revokeInvestorSessions).mockResolvedValue({
+      data: { revoked: 2 },
+    });
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    renderRoute();
+
+    expect(
+      await screen.findByText("Tiene 2 sesiones abiertas."),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cerrar sesiones de este inversor" }),
+    );
+
+    expect(api.revokeInvestorSessions).toHaveBeenCalledWith("1");
+    expect(await screen.findByText("Se cerraron 2 sesiones.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "No tiene sesiones abiertas con la versión nueva de la app.",
+      ),
+    ).toBeInTheDocument();
+    confirmSpy.mockRestore();
+  });
+
+  it("does not close sessions when the admin cancels", async () => {
+    vi.mocked(api.getAdminInvestors).mockResolvedValue({
+      data: [{ id: "1", email: "inv@test.com", name: "Investor One" }],
+    } as { data?: unknown[] });
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    renderRoute();
+
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Cerrar sesiones de este inversor",
+      }),
+    );
+
+    expect(api.revokeInvestorSessions).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
   });
 });

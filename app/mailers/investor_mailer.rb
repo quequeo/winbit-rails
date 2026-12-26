@@ -124,6 +124,16 @@ class InvestorMailer < ApplicationMailer
     )
   end
 
+  # "Olvidé mi contraseña": enlace de un solo uso que vence en 1 hora. Lo pide
+  # el propio inversor, así que sale siempre (no pasa por NotificationGate).
+  def password_reset(investor, token)
+    @first_name = MailPersonalization.first_name(investor.name)
+    @reset_url = "#{frontend_url}/reset-password?token=#{CGI.escape(token)}"
+    @valid_minutes = (Investor::PASSWORD_RESET_TTL / 60).to_i
+
+    mail(to: investor.email, subject: 'Winbit | Elegí una contraseña nueva')
+  end
+
   # Mail revisado y confirmado por un admin (OutgoingEmail): cuerpo ya
   # renderizado; adjunta el comprobante PDF cuando corresponde.
   def reviewed_message(outgoing_email)

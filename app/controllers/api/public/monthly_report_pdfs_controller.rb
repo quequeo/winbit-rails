@@ -4,11 +4,8 @@ module Api
   module Public
     class MonthlyReportPdfsController < BaseController
       def show
-        email = CGI.unescape(params[:email].to_s)
-
-        investor = find_investor_by_email(email: email, message: 'Investor not found')
+        investor = resolve_investor(email: email_from_path)
         return unless investor
-        return unless require_active_investor!(investor, message: 'Investor is not active')
 
         month = parse_month_param
         return if performed?

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_03_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_26_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -111,6 +111,23 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_120000) do
     t.check_constraint "month::text ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::text", name: "investor_monthly_report_pdfs_month_format"
   end
 
+  create_table "investor_sessions", id: :string, force: :cascade do |t|
+    t.string "investor_id", null: false
+    t.string "token_digest", null: false
+    t.string "auth_method", null: false
+    t.string "ip"
+    t.string "user_agent"
+    t.datetime "last_used_at", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "revoked_at"
+    t.string "revoked_reason"
+    t.datetime "unlocked_until"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["investor_id", "revoked_at"], name: "index_investor_sessions_on_investor_id_and_revoked_at"
+    t.index ["token_digest"], name: "index_investor_sessions_on_token_digest", unique: true
+  end
+
   create_table "investors", id: :string, force: :cascade do |t|
     t.string "email", null: false
     t.string "name", null: false
@@ -125,6 +142,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_120000) do
     t.check_constraint "status::text = ANY (ARRAY['ACTIVE'::character varying::text, 'INACTIVE'::character varying::text])", name: "investors_status_check"
     t.check_constraint "trading_fee_frequency::text = ANY (ARRAY['MONTHLY'::character varying::text, 'QUARTERLY'::character varying::text, 'SEMESTRAL'::character varying::text, 'ANNUAL'::character varying::text])", name: "investors_trading_fee_frequency_check"
     t.check_constraint "trading_fee_percentage >= 0::numeric AND trading_fee_percentage <= 100::numeric", name: "investors_trading_fee_percentage_check"
+  end
+
+  create_table "legacy_public_api_calls", id: :string, force: :cascade do |t|
+    t.date "day", null: false
+    t.string "endpoint", null: false
+    t.string "email", default: "", null: false
+    t.integer "calls", default: 0, null: false
+    t.string "last_ip"
+    t.string "last_user_agent"
+    t.datetime "last_called_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day", "endpoint", "email"], name: "index_legacy_public_api_calls_unique_day", unique: true
   end
 
   create_table "operation_day_captures", id: :string, force: :cascade do |t|
@@ -389,6 +419,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_120000) do
   add_foreign_key "investor_monthly_annex_rows", "investors"
   add_foreign_key "investor_monthly_report_pdfs", "investors"
   add_foreign_key "investor_monthly_report_pdfs", "users", column: "uploaded_by_id"
+  add_foreign_key "investor_sessions", "investors", on_delete: :cascade
   add_foreign_key "operation_day_captures", "users", column: "created_by_id"
   add_foreign_key "outgoing_emails", "investors"
   add_foreign_key "outgoing_emails", "requests", on_delete: :cascade

@@ -16,6 +16,7 @@ class ActivityLog < ApplicationRecord
     create_investor
     update_investor
     deactivate_investor
+    revoke_investor_sessions
     activate_investor
     delete_investor
     create_admin

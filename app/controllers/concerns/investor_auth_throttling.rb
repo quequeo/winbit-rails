@@ -21,8 +21,10 @@ module InvestorAuthThrottling
     end
   end
 
+  THROTTLED_ACTIONS = %i[login google change_password password_reset password_reset_confirm].freeze
+
   included do
-    %i[login change_password].each do |action|
+    THROTTLED_ACTIONS.each do |action|
       rate_limit to: IP_LIMIT,
                  within: IP_WINDOW,
                  only: action,

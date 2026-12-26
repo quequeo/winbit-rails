@@ -275,6 +275,10 @@ export const api = {
     request(`${ADMIN_API_PREFIX}/investors/${id}/toggle_status`, {
       method: "POST",
     }),
+  revokeInvestorSessions: (id: string) =>
+    request(`${ADMIN_API_PREFIX}/investors/${id}/revoke_sessions`, {
+      method: "POST",
+    }) as Promise<{ data: { revoked: number } }>,
   applyReferralCommission: (
     investorId: string,
     body: { amount: number; applied_at?: string },
@@ -290,6 +294,7 @@ export const api = {
     return request(`${ADMIN_API_PREFIX}/referral_commissions${suffix}`);
   },
   getAdminSettings: () => request(`${ADMIN_API_PREFIX}/settings`),
+  getAppSecurity: () => request(`${ADMIN_API_PREFIX}/app_security`),
   updateAdminSettings: (body: {
     investor_notifications_enabled?: boolean;
     investor_email_whitelist?: string[] | string;

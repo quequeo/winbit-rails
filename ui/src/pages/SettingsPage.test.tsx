@@ -8,6 +8,7 @@ vi.mock("../lib/api", () => ({
   api: {
     getAdminSettings: vi.fn(),
     updateAdminSettings: vi.fn(),
+    getAppSecurity: vi.fn(),
   },
 }));
 

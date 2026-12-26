@@ -184,4 +184,18 @@ RSpec.describe InvestorMailer, type: :mailer do
       expect(html(mail)).to include('no pudimos procesar el retiro', 'Lemontag incorrecto', 'capital no tuvo cambios')
     end
   end
+
+  describe '#password_reset' do
+    it 'sends the one-time link even with investor notifications turned off' do
+      allow(NotificationGate).to receive(:should_send_to_investor?).and_return(false)
+
+      mail = described_class.password_reset(investor, 'tok+en/1')
+
+      expect(mail.to).to eq([ 'john@example.com' ])
+      expect(mail.subject).to eq('Winbit | Elegí una contraseña nueva')
+      expect(html(mail)).to include('Hola, John', '/reset-password?token=tok%2Ben%2F1', 'vence en 60 minutos',
+                                    'Si no pediste este cambio')
+      expect(mail.text_part.body.decoded).to include('/reset-password?token=tok%2Ben%2F1')
+    end
+  end
 end

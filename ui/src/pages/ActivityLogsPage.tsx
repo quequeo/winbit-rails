@@ -184,6 +184,10 @@ export const ActivityLogsPage = () => {
               { value: "update_investor", label: "Actualizar inversor" },
               { value: "deactivate_investor", label: "Desactivar inversor" },
               { value: "activate_investor", label: "Activar inversor" },
+              {
+                value: "revoke_investor_sessions",
+                label: "Cerrar sesiones del inversor",
+              },
               { value: "delete_investor", label: "Eliminar inversor" },
               {
                 value: "apply_referral_commission",

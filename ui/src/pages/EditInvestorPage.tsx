@@ -15,6 +15,8 @@ export const EditInvestorPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [investor, setInvestor] = useState<ApiInvestor | null>(null);
+  const [revoking, setRevoking] = useState(false);
+  const [revokeMessage, setRevokeMessage] = useState<string | null>(null);
   const [form, setForm] = useState({
     email: "",
     name: "",
@@ -88,6 +90,32 @@ export const EditInvestorPage = () => {
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleRevokeSessions = async () => {
+    if (!id) return;
+    const ok = window.confirm(
+      "¿Cerrar la sesión de este inversor en todos sus celulares? La próxima vez que abra la app va a tener que ingresar de nuevo.",
+    );
+    if (!ok) return;
+    setRevoking(true);
+    setRevokeMessage(null);
+    try {
+      const res = await api.revokeInvestorSessions(id);
+      const revoked = res?.data?.revoked ?? 0;
+      setRevokeMessage(
+        revoked === 1
+          ? "Se cerró 1 sesión."
+          : `Se cerraron ${revoked} sesiones.`,
+      );
+      setInvestor((prev) => (prev ? { ...prev, activeSessionsCount: 0 } : prev));
+    } catch (err: unknown) {
+      setRevokeMessage(
+        err instanceof Error ? err.message : "No se pudieron cerrar las sesiones",
+      );
+    } finally {
+      setRevoking(false);
     }
   };
 
@@ -290,6 +318,37 @@ export const EditInvestorPage = () => {
             </Button>
           </div>
         </form>
+      </div>
+
+      <div className="admin-card p-6 space-y-3">
+        <h2 className="text-lg font-semibold text-t-primary">
+          Sesiones en la app
+        </h2>
+        <p className="text-sm text-t-muted">
+          {(investor?.activeSessionsCount ?? 0) === 0
+            ? "No tiene sesiones abiertas con la versión nueva de la app."
+            : (investor?.activeSessionsCount ?? 0) === 1
+              ? "Tiene 1 sesión abierta."
+              : `Tiene ${investor?.activeSessionsCount} sesiones abiertas.`}
+        </p>
+        <p className="text-xs text-t-dim">
+          Si perdió el celular o cree que alguien entró a su cuenta, cerrá sus
+          sesiones: en todos sus dispositivos va a tener que ingresar de nuevo.
+          Al cambiarle la contraseña, las sesiones se cierran solas.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleRevokeSessions}
+          disabled={revoking}
+        >
+          {revoking ? "Cerrando..." : "Cerrar sesiones de este inversor"}
+        </Button>
+        {revokeMessage && (
+          <p className="text-sm text-t-muted" role="status">
+            {revokeMessage}
+          </p>
+        )}
       </div>
     </div>
   );
