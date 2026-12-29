@@ -41,6 +41,10 @@ module Api
           return render_error('Attachment is required for non-cash deposits', status: :bad_request)
         end
 
+        if request_type == 'WITHDRAWAL' && WithdrawalsPause.active?
+          return render json: { error: WithdrawalsPause::INVESTOR_MESSAGE, code: WithdrawalsPause::ERROR_CODE }, status: :locked
+        end
+
         if request_type == 'WITHDRAWAL'
           if investor.portfolio.nil?
             return render_error('No portfolio found', status: :bad_request)

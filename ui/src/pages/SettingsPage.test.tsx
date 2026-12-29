@@ -8,12 +8,17 @@ vi.mock("../lib/api", () => ({
   api: {
     getAdminSettings: vi.fn(),
     updateAdminSettings: vi.fn(),
+    getAdminSession: vi.fn(),
+    updateWithdrawalsPause: vi.fn(),
   },
 }));
 
 describe("SettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.getAdminSession).mockResolvedValue({
+      data: { email: "a@test.com", superadmin: true },
+    });
     vi.mocked(api.getAdminSettings).mockResolvedValue({
       data: {
         investor_notifications_enabled: true,
@@ -34,6 +39,17 @@ describe("SettingsPage", () => {
       const textarea = screen.getByRole("textbox");
       expect(textarea).toHaveValue("a@test.com, b@test.com");
     });
+  });
+
+  it("shows the withdrawals pause switch", async () => {
+    render(<SettingsPage />);
+
+    expect(
+      await screen.findByText("Pausa de emergencia de retiros"),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Pausar retiros" }),
+    ).toBeInTheDocument();
   });
 
   it("saves settings on button click", async () => {

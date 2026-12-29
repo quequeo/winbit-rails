@@ -17,6 +17,10 @@ module Api
         processed_at = permitted[:processed_at].presence
         status_param = (permitted[:status] || 'PENDING').to_s
 
+        if permitted[:request_type].to_s == 'WITHDRAWAL' && status_param == 'APPROVED' && WithdrawalsPause.active?
+          return render_withdrawals_paused
+        end
+
         req = InvestorRequest.new(
           investor_id: investor.id,
           request_type: permitted.fetch(:request_type),
@@ -140,6 +144,8 @@ module Api
         )
 
         head :no_content
+      rescue WithdrawalsPause::Active
+        render_withdrawals_paused
       rescue StandardError => e
         render_error(e.message, status: :bad_request)
       end
@@ -182,6 +188,10 @@ module Api
       end
 
       private
+
+      def render_withdrawals_paused
+        render json: { error: WithdrawalsPause::ADMIN_MESSAGE, code: WithdrawalsPause::ERROR_CODE }, status: :locked
+      end
 
       def set_request
         @request = find_record!(

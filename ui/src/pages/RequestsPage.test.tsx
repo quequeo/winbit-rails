@@ -17,6 +17,7 @@ vi.mock("../lib/api", () => ({
     getAdminRequests: vi.fn(),
     getAdminInvestors: vi.fn(),
     getAdminSession: vi.fn(),
+    getAdminSettings: vi.fn(),
     createRequest: vi.fn(),
     approveRequest: vi.fn(),
     rejectRequest: vi.fn(),
@@ -93,6 +94,9 @@ describe("RequestsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.getAdminInvestors).mockResolvedValue({ data: mockInvestors });
+    vi.mocked(api.getAdminSettings).mockResolvedValue({
+      data: { withdrawals_pause: { paused: false } },
+    });
     vi.mocked(api.getAdminSession).mockResolvedValue({
       data: { email: "admin@test.com", superadmin: false },
     });
@@ -444,6 +448,82 @@ describe("RequestsPage", () => {
       await waitFor(() => {
         expect(api.rejectRequest).toHaveBeenCalledWith("1");
       });
+    });
+  });
+
+  describe("Retiros pausados", () => {
+    const pendingBoth = {
+      data: {
+        requests: [
+          {
+            id: "10",
+            investor: { id: "1", name: "Investor One" },
+            type: "DEPOSIT",
+            method: "USDT",
+            amount: 100,
+            network: "TRC20",
+            status: "PENDING",
+            requestedAt: "2024-01-01T10:00:00Z",
+          },
+          {
+            id: "11",
+            investor: { id: "2", name: "Investor Two" },
+            type: "WITHDRAWAL",
+            method: "USDT",
+            amount: 50,
+            network: "TRC20",
+            status: "PENDING",
+            requestedAt: "2024-01-02T10:00:00Z",
+          },
+        ],
+        pendingCount: 2,
+      },
+    };
+
+    it("muestra el aviso y no deja aprobar retiros, pero sí depósitos", async () => {
+      vi.mocked(api.getAdminSettings).mockResolvedValue({
+        data: { withdrawals_pause: { paused: true } },
+      });
+      vi.mocked(api.getAdminRequests).mockResolvedValue(pendingBoth);
+
+      render(<RequestsPage />);
+
+      expect(await screen.findByText(/Retiros pausados\./)).toBeInTheDocument();
+      const approveButtons = await screen.findAllByRole("button", {
+        name: /Aprobar/i,
+      });
+      const withdrawalButtons = approveButtons.filter(
+        (b) => b.getAttribute("title") === "Retiros pausados",
+      );
+      expect(withdrawalButtons.length).toBeGreaterThan(0);
+      withdrawalButtons.forEach((b) => expect(b).toBeDisabled());
+      approveButtons
+        .filter((b) => b.getAttribute("title") !== "Retiros pausados")
+        .forEach((b) => expect(b).not.toBeDisabled());
+    });
+
+    it("muestra el mensaje del servidor si el retiro no se puede aprobar", async () => {
+      vi.mocked(api.getAdminRequests).mockResolvedValue(pendingBoth);
+      vi.mocked(api.approveRequest).mockRejectedValue(
+        new Error(
+          JSON.stringify({
+            error: "Los retiros están pausados.",
+            code: "withdrawals_paused",
+          }),
+        ),
+      );
+
+      const user = userEvent.setup();
+      render(<RequestsPage />);
+
+      const approveButtons = await screen.findAllByRole("button", {
+        name: /Aprobar/i,
+      });
+      await user.click(approveButtons[approveButtons.length - 1]);
+
+      expect(
+        await screen.findByText("Los retiros están pausados."),
+      ).toBeInTheDocument();
     });
   });
 

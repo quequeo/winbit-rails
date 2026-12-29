@@ -340,6 +340,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  updateWithdrawalsPause: (body: { paused: boolean; reason: string }) =>
+    request(`${ADMIN_API_PREFIX}/settings/withdrawals_pause`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   getActivityLogs: (params?: {
     page?: number;
     per_page?: number;

@@ -121,6 +121,20 @@ class AdminMailer < ApplicationMailer
     mail(to: user.email, subject: "[Winbit] #{info[:subject]}")
   end
 
+  # Aviso a la casilla de operaciones y a los Super Admins cuando se pausan o se
+  # reanudan los retiros: si no lo hizo alguien del equipo, se nota enseguida.
+  def withdrawals_pause_notice(user, paused:, reason:, ip: nil)
+    @paused = paused
+    @changed_by = user.email
+    @reason = reason
+    @ip = ip
+    @happened_at_label = Time.current.in_time_zone("America/Argentina/Buenos_Aires").strftime("%d/%m/%Y – %H:%M hs")
+    @settings_url = backoffice_url("/settings")
+
+    recipients = (operations_inbox + User.where(role: 'SUPERADMIN').pluck(:email).map(&:downcase)).uniq
+    mail(to: recipients, subject: "[Winbit] #{paused ? 'Retiros pausados' : 'Retiros reanudados'}")
+  end
+
   private
 
   def operations_inbox

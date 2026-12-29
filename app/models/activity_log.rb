@@ -43,6 +43,8 @@ class ActivityLog < ApplicationRecord
     use_admin_backup_code
     regenerate_admin_backup_codes
     reset_admin_two_factor
+    pause_withdrawals
+    resume_withdrawals
   ].freeze
 
   validates :action, presence: true, inclusion: { in: ACTIONS }
@@ -96,5 +98,7 @@ class ActivityLog < ApplicationRecord
     'use_admin_backup_code' => 'Ingreso con código de respaldo',
     'regenerate_admin_backup_codes' => 'Códigos de respaldo nuevos',
     'reset_admin_two_factor' => 'Verificación en dos pasos reiniciada',
+    'pause_withdrawals' => 'Retiros pausados',
+    'resume_withdrawals' => 'Retiros reanudados',
   }.freeze
 end

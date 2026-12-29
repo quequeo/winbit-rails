@@ -1,0 +1,13 @@
+<%= @paused ? 'Se pausaron los retiros' : 'Se reanudaron los retiros' %>
+
+<% if @paused %>Desde ahora los inversores no pueden pedir retiros y el panel no deja aprobar los pendientes. Los depósitos siguen funcionando.
+<% else %>Los inversores ya pueden volver a pedir retiros y el panel deja aprobar los pendientes.
+<% end %>
+Quién: <%= @changed_by %>
+Motivo: <%= @reason %>
+Cuándo: <%= @happened_at_label %>
+<% if @ip.present? %>Desde la dirección IP: <%= @ip %>
+<% end %>
+¿No lo hizo nadie del equipo? Entrá al panel, revisá Configuración y el registro de actividad, y avisale enseguida a otro Super Admin.
+
+Ir a Configuración: <%= @settings_url %>

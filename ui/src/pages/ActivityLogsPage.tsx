@@ -240,6 +240,8 @@ export const ActivityLogsPage = () => {
                 value: "reset_admin_two_factor",
                 label: "Verificación en dos pasos reiniciada",
               },
+              { value: "pause_withdrawals", label: "Retiros pausados" },
+              { value: "resume_withdrawals", label: "Retiros reanudados" },
               { value: "update_settings", label: "Actualizar configuración" },
             ]}
           />
