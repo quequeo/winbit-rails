@@ -29,6 +29,7 @@ module Requests
         # Bloqueo y re-chequeo: el inversor puede haberla cancelado mientras tanto.
         req.lock!
         raise StandardError, 'Solo se pueden aprobar solicitudes pendientes' unless req.status == 'PENDING'
+        WithdrawalsPause.ensure_inactive! if req.request_type == 'WITHDRAWAL'
 
         req.update!(status: 'APPROVED', processed_at: processed_at)
         OperationNumber.assign!(req)

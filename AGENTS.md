@@ -162,7 +162,7 @@ winbit-rails/
 - `AdminsController`: create, update, destroy
 - `InvestorsController`: destroy
 - `PortfoliosController`: update
-- `SettingsController`: update
+- `SettingsController`: update, update_withdrawals_pause (pausa de emergencia de retiros)
 - `DailyOperatingResultsController`: create
 
 ## 6) Services

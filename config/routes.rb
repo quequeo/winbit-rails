@@ -19,6 +19,7 @@ Rails.application.routes.draw do
       post 'requests', to: 'requests#create', format: false
       post 'requests/:id/cancel', to: 'requests#cancel', format: false
       get 'strategy_operations', to: 'strategy_operations#index', format: false
+      get 'withdrawals/status', to: 'withdrawals_status#show', format: false
       get 'push/config', to: 'push_subscriptions#config_info', format: false
       post 'push/subscriptions', to: 'push_subscriptions#create', format: false
       delete 'push/subscriptions', to: 'push_subscriptions#destroy', format: false
@@ -37,6 +38,7 @@ Rails.application.routes.draw do
         post 'requests', to: 'requests#create', format: false
         post 'requests/:id/cancel', to: 'requests#cancel', format: false
         get 'strategy_operations', to: 'strategy_operations#index', format: false
+        get 'withdrawals/status', to: 'withdrawals_status#show', format: false
         get 'push/config', to: 'push_subscriptions#config_info', format: false
         post 'push/subscriptions', to: 'push_subscriptions#create', format: false
         delete 'push/subscriptions', to: 'push_subscriptions#destroy', format: false
@@ -85,6 +87,7 @@ Rails.application.routes.draw do
 
       get 'settings', to: 'settings#index', format: false
       patch 'settings', to: 'settings#update', format: false
+      patch 'settings/withdrawals_pause', to: 'settings#update_withdrawals_pause', format: false
 
       get 'activity_logs', to: 'activity_logs#index', format: false
 
@@ -179,6 +182,7 @@ Rails.application.routes.draw do
 
         get 'settings', to: 'settings#index', format: false
         patch 'settings', to: 'settings#update', format: false
+        patch 'settings/withdrawals_pause', to: 'settings#update_withdrawals_pause', format: false
 
         get 'activity_logs', to: 'activity_logs#index', format: false
 

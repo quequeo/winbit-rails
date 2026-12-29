@@ -1,7 +1,7 @@
 module Api
   module Admin
     class SettingsController < BaseController
-      before_action :require_superadmin!, only: [:update]
+      before_action :require_superadmin!, only: [:update, :update_withdrawals_pause]
 
       # GET /api/admin/settings
       def index
@@ -56,6 +56,31 @@ module Api
         end
 
         render json: { data: AdminSettingsSerializer.new.as_json }
+      end
+
+      # PATCH /api/admin/settings/withdrawals_pause
+      def update_withdrawals_pause
+        permitted = params.permit(:paused, :reason)
+        unless permitted.key?(:paused)
+          return render_error('Falta indicar si se pausan o se reanudan los retiros', status: :unprocessable_content)
+        end
+
+        paused = ActiveModel::Type::Boolean.new.cast(permitted[:paused]) == true
+        WithdrawalsPause.change!(paused: paused, reason: permitted[:reason], user: current_user)
+        notify_withdrawals_pause_change(paused: paused, reason: permitted[:reason].to_s.strip)
+
+        render json: { data: AdminSettingsSerializer.new.as_json }
+      rescue WithdrawalsPause::InvalidChange => e
+        render_error(e.message, status: :unprocessable_content)
+      end
+
+      private
+
+      def notify_withdrawals_pause_change(paused:, reason:)
+        AdminMailer.withdrawals_pause_notice(current_user, paused: paused, reason: reason, ip: request.remote_ip).deliver_now
+      rescue StandardError => e
+        # El aviso por mail no debe impedir la pausa; queda anotado.
+        Rails.logger.error("[withdrawals-pause] no se pudo enviar el aviso: #{e.class}: #{e.message}")
       end
     end
   end

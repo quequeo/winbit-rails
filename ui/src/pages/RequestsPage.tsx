@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
+import { apiErrorText } from "../lib/apiError";
 import { formatCurrencyAR, formatDateAR } from "../lib/formatters";
 import { exportRequestsToExcel } from "../lib/exportRequestsToExcel";
 import type { ApiInvestor, ApiRequest } from "../types";
@@ -133,6 +134,7 @@ export const RequestsPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isSuperadmin, setIsSuperadmin] = useState(false);
+  const [withdrawalsPaused, setWithdrawalsPaused] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({
     investor_id: "",
@@ -183,6 +185,13 @@ export const RequestsPage = () => {
       })
       .catch(() => {});
     api
+      .getAdminSettings()
+      .then((res) => {
+        const r = res as { data?: { withdrawals_pause?: { paused?: boolean } } };
+        setWithdrawalsPaused(Boolean(r?.data?.withdrawals_pause?.paused));
+      })
+      .catch(() => {});
+    api
       .getAdminInvestors()
       .then((res) =>
         setInvestors((res as { data?: ApiInvestor[] } | null)?.data ?? []),
@@ -196,7 +205,7 @@ export const RequestsPage = () => {
       await api.approveRequest(id);
       load();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Error");
+      setError(apiErrorText(e));
     } finally {
       setBusyId(null);
     }
@@ -278,7 +287,7 @@ export const RequestsPage = () => {
       setShowForm(false);
       load();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Error al guardar solicitud");
+      alert(apiErrorText(err, "Error al guardar solicitud"));
     } finally {
       setSubmitting(false);
     }
@@ -322,6 +331,17 @@ export const RequestsPage = () => {
           {showForm ? "Cancelar" : "+ Agregar Solicitud"}
         </Button>
       </div>
+
+      {withdrawalsPaused && (
+        <div
+          role="status"
+          className="rounded-lg border border-error/40 bg-error/15 p-4 text-sm text-error"
+        >
+          <strong>Retiros pausados.</strong> No se pueden aprobar retiros hasta
+          que un Super Admin los reanude desde Configuración. Los depósitos
+          siguen funcionando.
+        </div>
+      )}
 
       {showForm && (
         <div className="admin-card p-6">
@@ -659,7 +679,15 @@ export const RequestsPage = () => {
                 <Button
                   size="sm"
                   onClick={() => approve(r.id)}
-                  disabled={busyId === r.id}
+                  disabled={
+                    busyId === r.id ||
+                    (withdrawalsPaused && r.type === "WITHDRAWAL")
+                  }
+                  title={
+                    withdrawalsPaused && r.type === "WITHDRAWAL"
+                      ? "Retiros pausados"
+                      : undefined
+                  }
                   className="flex-1"
                 >
                   Aprobar
@@ -787,7 +815,15 @@ export const RequestsPage = () => {
                         <Button
                           size="sm"
                           onClick={() => approve(r.id)}
-                          disabled={busyId === r.id}
+                          disabled={
+                            busyId === r.id ||
+                            (withdrawalsPaused && r.type === "WITHDRAWAL")
+                          }
+                          title={
+                            withdrawalsPaused && r.type === "WITHDRAWAL"
+                              ? "Retiros pausados"
+                              : undefined
+                          }
                         >
                           Aprobar
                         </Button>

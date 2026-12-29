@@ -265,7 +265,15 @@ Crear solicitud de depósito o retiro.
 }
 ```
 
-**Errores:** 400 (datos inválidos, saldo insuficiente para retiro), 404 (inversor no encontrado, o `replacesRequestId` no existe o no es de ese inversor: `Request not found`), 403 (inversor inactivo), 422 (`replacesRequestId` ya no está pendiente: `La solicitud original ya fue procesada y no se puede corregir`; no se crea nada).
+**Errores:** 400 (datos inválidos, saldo insuficiente para retiro), 404 (inversor no encontrado, o `replacesRequestId` no existe o no es de ese inversor: `Request not found`), 403 (inversor inactivo), 422 (`replacesRequestId` ya no está pendiente: `La solicitud original ya fue procesada y no se puede corregir`; no se crea nada), 423 con `code: "withdrawals_paused"` (retiro con los retiros pausados; también para una corrección de retiro; `error` trae el mensaje para mostrarle al inversor; los depósitos no se ven afectados).
+
+---
+
+### GET /api/public/v1/withdrawals/status
+
+Si los retiros están pausados por el interruptor de emergencia del admin. La app lo consulta para mostrar el aviso y deshabilitar el botón de retirar antes de que el inversor complete el formulario. No incluye el motivo interno ni quién lo pausó.
+
+**Respuesta 200:** `{ "data": { "paused": true, "message": "Los retiros están pausados momentáneamente por una revisión de seguridad. Tus fondos están a salvo. Te avisamos apenas se reanuden." } }` (con la pausa apagada: `paused: false`, `message: null`).
 
 ---
 
@@ -350,6 +358,7 @@ Requiere sesión de admin. Usada por el backoffice.
 | GET | `/referral_commissions` | Comisiones por referido |
 | GET | `/settings` | Configuración |
 | PATCH | `/settings` | Actualizar configuración |
+| PATCH | `/settings/withdrawals_pause` | Superadmin: pausa o reanuda los retiros (`paused` true/false, `reason` obligatorio, hasta 500 caracteres). Con la pausa prendida: la app no puede crear retiros y `POST /requests/:id/approve` de un retiro (o `POST /requests` de un retiro con `status: APPROVED`) responde 423 `code: "withdrawals_paused"`; los depósitos siguen igual. Queda en el log (`pause_withdrawals` / `resume_withdrawals`, con el motivo) y avisa por mail a contacto@ y a los Super Admins. 422 si falta el motivo o ya estaba en ese estado. `GET /settings` devuelve `withdrawals_pause: { paused, reason, changed_at, changed_by }`. |
 | GET | `/activity_logs` | Log de actividad |
 | POST | `/admins/:id/reset_two_factor` | Superadmin: reinicia la verificación en dos pasos de otro admin (perdió el celular); la activa de nuevo al entrar. No sobre la propia. Avisa por mail al admin y queda en el log. |
 
@@ -364,4 +373,4 @@ Requiere sesión de admin. Usada por el backoffice.
 }
 ```
 
-Status HTTP: 400 (bad request), 401 (unauthorized), 403 (forbidden), 404 (not found), 422 (unprocessable entity), 429 (too many requests), 500 (server error).
+Status HTTP: 400 (bad request), 401 (unauthorized), 403 (forbidden), 404 (not found), 422 (unprocessable entity), 423 (retiros pausados, `code: "withdrawals_paused"`), 429 (too many requests), 500 (server error).
