@@ -46,6 +46,11 @@ Rails.application.routes.draw do
     namespace :admin do
       post 'auth/login', to: 'auth#login', format: false
       get 'session', to: 'session#show', format: false
+      get 'two_factor', to: 'two_factor#show', format: false
+      post 'two_factor/setup', to: 'two_factor#setup', format: false
+      post 'two_factor/enable', to: 'two_factor#enable', format: false
+      post 'two_factor/verify', to: 'two_factor#verify', format: false
+      post 'two_factor/backup_codes', to: 'two_factor#regenerate_backup_codes', format: false
       get 'dashboard', to: 'dashboard#show', format: false
       get 'referral_commissions', to: 'referral_commissions#index', format: false
 
@@ -70,7 +75,9 @@ Rails.application.routes.draw do
       post 'outgoing_emails/:id/unschedule', to: 'outgoing_emails#unschedule', format: false
       post 'outgoing_emails/:id/regenerate', to: 'outgoing_emails#regenerate', format: false
       post 'requests/:id/reset_approval_to_pending', to: 'requests#reset_approval_to_pending', format: false
-      resources :admins, only: [:index, :create, :update, :destroy], format: false
+      resources :admins, only: [:index, :create, :update, :destroy], format: false do
+        post 'reset_two_factor', on: :member
+      end
 
       resources :deposit_options, only: [:index, :create, :update, :destroy], format: false do
         post 'toggle_active', on: :member
@@ -133,6 +140,11 @@ Rails.application.routes.draw do
       scope :v1 do
         post 'auth/login', to: 'auth#login', format: false
         get 'session', to: 'session#show', format: false
+        get 'two_factor', to: 'two_factor#show', format: false
+        post 'two_factor/setup', to: 'two_factor#setup', format: false
+        post 'two_factor/enable', to: 'two_factor#enable', format: false
+        post 'two_factor/verify', to: 'two_factor#verify', format: false
+        post 'two_factor/backup_codes', to: 'two_factor#regenerate_backup_codes', format: false
         get 'dashboard', to: 'dashboard#show', format: false
         get 'referral_commissions', to: 'referral_commissions#index', format: false
 
@@ -157,7 +169,9 @@ Rails.application.routes.draw do
         post 'outgoing_emails/:id/unschedule', to: 'outgoing_emails#unschedule', format: false
         post 'outgoing_emails/:id/regenerate', to: 'outgoing_emails#regenerate', format: false
         post 'requests/:id/reset_approval_to_pending', to: 'requests#reset_approval_to_pending', format: false
-        resources :admins, only: [:index, :create, :update, :destroy], format: false
+        resources :admins, only: [:index, :create, :update, :destroy], format: false do
+          post 'reset_two_factor', on: :member
+        end
 
         resources :deposit_options, only: [:index, :create, :update, :destroy], format: false do
           post 'toggle_active', on: :member

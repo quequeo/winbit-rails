@@ -88,6 +88,37 @@ describe("api", () => {
       await expect(api.getAdminSession()).rejects.toThrow("Forbidden");
     });
 
+    it("asks for the two-factor code when the server says so", async () => {
+      const listener = vi.fn();
+      window.addEventListener("winbit:two-factor-required", listener);
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({
+          code: "two_factor_required",
+          setupRequired: true,
+        }),
+      });
+
+      await expect(api.getAdminDashboard()).rejects.toThrow(
+        "TwoFactorRequired",
+      );
+      expect(listener).toHaveBeenCalledTimes(1);
+      window.removeEventListener("winbit:two-factor-required", listener);
+    });
+
+    it("keeps Forbidden for other 403 bodies", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({ error: "Solo los Super Admins" }),
+      });
+
+      await expect(api.getAdminSession()).rejects.toThrow("Forbidden");
+    });
+
     it("should handle JSON error responses", async () => {
       const errorData = { error: "Something went wrong" };
       mockFetch.mockResolvedValueOnce({

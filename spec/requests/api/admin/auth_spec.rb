@@ -16,6 +16,14 @@ RSpec.describe 'Admin Auth API', type: :request do
       expect(json.dig('data', 'email')).to eq('admin@test.com')
     end
 
+    it 'still asks for the authenticator code after a password login', two_factor: true do
+      post '/api/admin/auth/login', params: { email: 'admin@test.com', password: 'secret123' }
+      get '/api/admin/session'
+
+      expect(response).to have_http_status(:forbidden)
+      expect(JSON.parse(response.body)['code']).to eq('two_factor_required')
+    end
+
     it 'returns unauthorized with wrong password' do
       post '/api/admin/auth/login', params: { email: 'admin@test.com', password: 'wrong' }
 

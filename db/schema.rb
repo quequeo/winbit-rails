@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_03_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_26_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -365,6 +365,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_120000) do
     t.string "uid"
     t.boolean "notify_deposit_created", default: true, null: false
     t.boolean "notify_withdrawal_created", default: true, null: false
+    t.text "otp_secret_ciphertext"
+    t.datetime "otp_enabled_at"
+    t.bigint "otp_last_used_timestamp"
+    t.jsonb "otp_backup_code_digests", default: [], null: false
+    t.datetime "otp_backup_codes_generated_at"
+    t.integer "otp_failed_attempts", default: 0, null: false
+    t.datetime "otp_locked_until"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["provider", "uid"], name: "index_users_on_provider_and_uid", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true

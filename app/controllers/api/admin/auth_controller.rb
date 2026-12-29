@@ -8,6 +8,7 @@ module Api
           return render_error('Email o contraseña incorrectos', status: :unauthorized)
         end
 
+        AdminTwoFactorGate.clear(session)
         sign_in(:user, user)
         render json: { data: AdminSessionSerializer.new(user).as_json }
       end

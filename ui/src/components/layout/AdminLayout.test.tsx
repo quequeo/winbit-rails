@@ -100,6 +100,49 @@ describe("AdminLayout", () => {
     );
   });
 
+  it("goes to the two-factor screen when the code is missing", async () => {
+    vi.mocked(api.getAdminSession).mockRejectedValue(
+      new Error("TwoFactorRequired"),
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Routes>
+          <Route path="/two-factor" element={<div>Two factor page</div>} />
+          <Route path="/" element={<AdminLayout />}>
+            <Route path="dashboard" element={<div>Dashboard</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Two factor page")).toBeInTheDocument(),
+    );
+  });
+
+  it("goes to the two-factor screen when a later request needs the code", async () => {
+    vi.mocked(api.getAdminSession).mockResolvedValue({
+      data: { email: "admin@test.com", superadmin: false },
+    } as never);
+
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Routes>
+          <Route path="/two-factor" element={<div>Two factor page</div>} />
+          <Route path="/" element={<AdminLayout />}>
+            <Route path="dashboard" element={<div>Dashboard content</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Dashboard content");
+
+    window.dispatchEvent(new CustomEvent("winbit:two-factor-required"));
+
+    expect(await screen.findByText("Two factor page")).toBeInTheDocument();
+  });
+
   it("shows error on other session errors", async () => {
     vi.mocked(api.getAdminSession).mockRejectedValue(
       new Error("Network error"),

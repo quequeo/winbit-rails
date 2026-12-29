@@ -1,4 +1,6 @@
 class User < ApplicationRecord
+  include UserTwoFactor
+
   ROLES = %w[ADMIN SUPERADMIN].freeze
 
   has_many :applied_trading_fees, class_name: 'TradingFee', foreign_key: 'applied_by_id', dependent: :restrict_with_error

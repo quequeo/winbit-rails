@@ -224,6 +224,22 @@ export const ActivityLogsPage = () => {
               { value: "create_admin", label: "Crear admin" },
               { value: "update_admin", label: "Actualizar admin" },
               { value: "delete_admin", label: "Eliminar admin" },
+              {
+                value: "enable_admin_two_factor",
+                label: "Verificación en dos pasos activada",
+              },
+              {
+                value: "use_admin_backup_code",
+                label: "Ingreso con código de respaldo",
+              },
+              {
+                value: "regenerate_admin_backup_codes",
+                label: "Códigos de respaldo nuevos",
+              },
+              {
+                value: "reset_admin_two_factor",
+                label: "Verificación en dos pasos reiniciada",
+              },
               { value: "update_settings", label: "Actualizar configuración" },
             ]}
           />

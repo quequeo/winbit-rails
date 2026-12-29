@@ -7,6 +7,7 @@ export interface ApiAdmin {
   superadmin?: boolean;
   notify_deposit_created?: boolean;
   notify_withdrawal_created?: boolean;
+  two_factor_enabled?: boolean;
 }
 
 export interface ApiInvestorPortfolio {
@@ -153,4 +154,13 @@ export interface MonthlyReport {
   summary: MonthlyReportSummary;
   annexRows: MonthlyReportAnnexRow[];
   operations?: MonthlyReportOperations | null;
+}
+
+export interface ApiTwoFactorStatus {
+  email: string;
+  enabled: boolean;
+  setupRequired: boolean;
+  verified: boolean;
+  locked: boolean;
+  backupCodesRemaining: number;
 }

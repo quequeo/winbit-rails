@@ -1,8 +1,28 @@
+import {
+  notifyTwoFactorRequired,
+  TWO_FACTOR_REQUIRED_MESSAGE,
+} from "./twoFactor";
+
 const DEFAULT_BASE_URL = import.meta.env.PROD ? "" : "http://localhost:3000";
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || DEFAULT_BASE_URL;
 const ADMIN_API_PREFIX = "/api/admin/v1";
+
+// 403 puede ser falta de permisos (Forbidden) o falta del código de la app
+// autenticadora (TwoFactorRequired, ver lib/twoFactor.ts).
+async function forbiddenError(res: Response): Promise<Error> {
+  try {
+    const body = await res.json();
+    if (body?.code === "two_factor_required") {
+      notifyTwoFactorRequired();
+      return new Error(TWO_FACTOR_REQUIRED_MESSAGE);
+    }
+  } catch {
+    // sin cuerpo JSON
+  }
+  return new Error("Forbidden");
+}
 
 async function request(path: string, options?: RequestInit) {
   const res = await fetch(`${API_BASE_URL}${path}`, {
@@ -18,7 +38,7 @@ async function request(path: string, options?: RequestInit) {
   if (!res.ok) {
     // Devise returns 401/403 when not authenticated/authorized.
     if (res.status === 401) throw new Error("Unauthorized");
-    if (res.status === 403) throw new Error("Forbidden");
+    if (res.status === 403) throw await forbiddenError(res);
 
     const contentType = res.headers.get("content-type") || "";
     const body = contentType.includes("application/json")
@@ -53,7 +73,7 @@ async function requestForm(path: string, formData: FormData) {
 
   if (!res.ok) {
     if (res.status === 401) throw new Error("Unauthorized");
-    if (res.status === 403) throw new Error("Forbidden");
+    if (res.status === 403) throw await forbiddenError(res);
 
     const contentType = res.headers.get("content-type") || "";
     const body = contentType.includes("application/json")
@@ -77,6 +97,24 @@ export const api = {
   adminLogout: () =>
     request(`${API_BASE_URL}/users/sign_out`, { method: "DELETE" }),
   getAdminSession: () => request(`${ADMIN_API_PREFIX}/session`),
+  getTwoFactorStatus: () => request(`${ADMIN_API_PREFIX}/two_factor`),
+  setupTwoFactor: () =>
+    request(`${ADMIN_API_PREFIX}/two_factor/setup`, { method: "POST" }),
+  enableTwoFactor: (code: string) =>
+    request(`${ADMIN_API_PREFIX}/two_factor/enable`, {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    }),
+  verifyTwoFactor: (body: { code?: string; backup_code?: string }) =>
+    request(`${ADMIN_API_PREFIX}/two_factor/verify`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  regenerateBackupCodes: (code: string) =>
+    request(`${ADMIN_API_PREFIX}/two_factor/backup_codes`, {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    }),
   getAdminDashboard: (params?: { days?: number }) => {
     const qs = new URLSearchParams();
     if (params?.days !== undefined) qs.set("days", params.days.toString());
@@ -244,6 +282,10 @@ export const api = {
     }),
   deleteAdmin: (id: string) =>
     request(`${ADMIN_API_PREFIX}/admins/${id}`, { method: "DELETE" }),
+  resetAdminTwoFactor: (id: string) =>
+    request(`${ADMIN_API_PREFIX}/admins/${id}/reset_two_factor`, {
+      method: "POST",
+    }),
   createInvestor: (body: {
     email: string;
     name: string;

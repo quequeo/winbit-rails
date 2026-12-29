@@ -13,6 +13,7 @@ class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
       return
     end
 
+    AdminTwoFactorGate.clear(session)
     sign_in(user)
     redirect_to("/")
   end

@@ -261,4 +261,23 @@ RSpec.describe AdminMailer, type: :mailer do
       expect(body).to match(withdrawal_request.id)
     end
   end
+
+  describe '#two_factor_notice' do
+    it 'tells the admin what happened, when and from where' do
+      mail = described_class.two_factor_notice(admin_user, :backup_code_used, ip: '203.0.113.7')
+
+      expect(mail.to).to eq(['admin@example.com'])
+      expect(mail.subject).to eq('[Winbit] Se usó un código de respaldo')
+      body = mail.text_part.body.decoded
+      expect(body).to include('códigos de respaldo')
+      expect(body).to include('203.0.113.7')
+      expect(mail.html_part.body.decoded).to include('¿No fuiste vos?')
+    end
+
+    it 'has a message for each event' do
+      %i[enabled backup_code_used backup_codes_regenerated reset].each do |event|
+        expect(described_class.two_factor_notice(admin_user, event).subject).to start_with('[Winbit]')
+      end
+    end
+  end
 end

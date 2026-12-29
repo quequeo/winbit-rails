@@ -39,4 +39,14 @@ RSpec.describe Users::OmniauthCallbacksController, type: :controller do
 
     expect(response).to redirect_to('/')
   end
+
+  it 'forgets a previous two-factor verification on a new Google login' do
+    User.create!(email: 'admin@test.com', name: 'Admin', role: 'ADMIN', provider: 'google_oauth2', uid: '12345')
+    set_auth(email: 'admin@test.com', uid: '12345')
+    session[AdminTwoFactorGate::SESSION_KEY] = { 'uid' => 'someone', 'gen' => 1, 'at' => Time.current.to_i }
+
+    get :google_oauth2
+
+    expect(session[AdminTwoFactorGate::SESSION_KEY]).to be_nil
+  end
 end
